@@ -2,7 +2,7 @@ const portalKey='sku-portal-v2';
 const defaults=[{id:'christmas-2026',title:'11. ročník Vánočního turnaje ve Skuhrově',date:'2026-12-30',time:'08:00',theme:'winter',edition:11,status:'planned'},{id:'summer-2027',title:'8. ročník Letního turnaje ve Skuhrově',date:'2027-06-19',time:'',theme:'summer',edition:8,status:'planned'}];
 let events=[];
 const catalog=()=>events;
-const eventId=new URLSearchParams(location.search).get('id')||defaults[0].id;
+const eventId=new URLSearchParams(location.search).get('id');
 let eventInfo;
 const eventDate=e=>e.date.split('-').reverse().join('. ')+(e.time?' · '+e.time:' · čas bude upřesněn');
 const eventBlank=e=>({edition:e.edition,year:+e.date.slice(0,4),teams:[],matches:[],locked:false});
