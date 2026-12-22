@@ -1,1 +1,43 @@
-<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Florbal Skuhrov</title><link rel="stylesheet" href="style.css?v=201"><body class="public-site"><header class="hero"><a href="index.html">← Všechny turnaje</a><div class="hero-kicker">FLORBAL • SKUHROV</div><h1 id="title">Načítání turnaje…</h1><p class="hero-sub">Oficiální výsledkový servis</p><p id="event-date" class="hero-sub"></p><div id="countdown" class="countdown">Načítání odpočtu…</div></header><nav id="nav" aria-label="Sekce turnaje"></nav><main><p id="status"></p><div id="next-match"></div><div id="view"></div></main><footer><a id="event-admin" href="admin.html">Administrace</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="logic.js?v=201"></script><script src="portal.js?v=201"></script><script src="script.js?v=201"></script></body></html>
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Florbal Skuhrov</title>
+  <link rel="stylesheet" href="style.css?v=201">
+  <link rel="stylesheet" href="match-detail.css?v=220">
+</head>
+<body class="public-site">
+  <header class="hero">
+    <a href="index.html">← Všechny turnaje</a>
+    <div class="hero-kicker">FLORBAL • SKUHROV</div>
+    <h1 id="title">Načítání turnaje…</h1>
+    <p class="hero-sub">Oficiální výsledkový servis</p>
+    <p id="event-date" class="hero-sub"></p>
+    <div id="countdown" class="countdown">Načítání odpočtu…</div>
+  </header>
+  <nav id="nav" aria-label="Sekce turnaje"></nav>
+  <main>
+    <p id="status" role="status"></p>
+    <div id="next-match"></div>
+    <div id="view"></div>
+  </main>
+  <footer><a id="event-admin" href="admin.html">Administrace</a></footer>
+  <dialog id="match-detail" aria-labelledby="detail-title" aria-describedby="detail-score">
+    <div class="md-bar">
+      <h2 id="detail-title">Detail zápasu</h2>
+      <button id="detail-close" type="button" aria-label="Zavřít detail zápasu" autofocus>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M5 5l10 10M5 15L15 5"/>
+        </svg>
+      </button>
+    </div>
+    <div id="detail-content" aria-live="polite"></div>
+  </dialog>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="logic.js?v=220"></script>
+  <script src="portal.js?v=201"></script>
+  <script src="script.js?v=220"></script>
+</body>
+</html>

@@ -6,4 +6,29 @@ function generate(d,start,groupMin,playMin,pause,finalMin=playMin){if(d.matches.
 function seed(d){if(!d.matches.some(m=>m.phase==='A')||d.matches.filter(m=>isGroup(m)).some(m=>!m.result))throw Error('Nejdříve dokonči skupiny.');const a=standings(d,'A'),b=standings(d,'B');for(const rows of [a,b])for(let i=1;i<rows.length;i++){const x=rows[i-1],y=rows[i];if(x.b===y.b&&x.gf-x.ga===y.gf-y.ga&&x.gf===y.gf){const tied=rows.filter(t=>t.b===x.b).map(t=>t.id);const pts=id=>d.matches.filter(m=>m.result&&tied.includes(m.home)&&tied.includes(m.away)&&[m.home,m.away].includes(id)&&isGroup(m)).reduce((n,m)=>{const r=m.result;return n+(r.h===r.a?1:(m.home===id?r.h>r.a:r.a>r.h)?3:0)},0);if(pts(x.id)===pts(y.id))throw Error('Nerozhodná tabulka: nutné rozhodnutí pořadatele (ruční nasazení).');}}[['Q1',a[0],b[3]],['Q2',b[1],a[2]],['Q3',b[0],a[3]],['Q4',a[1],b[2]]].forEach(([id,h,v])=>Object.assign(d.matches.find(m=>m.id===id),{home:h.id,away:v.id}));d.locked=true;}
 function winner(m){if(!m?.result)return null;const r=m.result;return (r.h===r.a?r.sh>r.sa:r.h>r.a)?m.home:m.away;}
 function advance(d){const get=id=>d.matches.find(m=>m.id===id);const lose=m=>winner(m)?(winner(m)===m.home?m.away:m.home):null;for(const [id,x,y,l] of [['S1','Q1','Q2'],['S2','Q3','Q4'],['B','S1','S2',true],['F','S1','S2']]){const m=get(id);if(!m)continue;const h=(l?lose:winner)(get(x)),a=(l?lose:winner)(get(y));if(m.home!==h||m.away!==a){m.result=null;m.home=h;m.away=a;}}}
-function statistics(d){const p=d.teams.flatMap(t=>t.players.map(p=>({...p,team:t.name,teamId:t.id,played:0,z:0,g:0,ga:0})));const map=new Map(p.map(p=>[p.id,p]));for(const m of d.matches.filter(m=>m.result)){for(const [side,opp] of [['home','a'],['away','h']]){for(const player of p)if(player.teamId===m[side])player.played++;const e=m.result[side];for(const [id,g] of Object.entries(e.goals)){const player=map.get(id);if(player)player.g+=g;};const k=map.get(e.keeper);if(k){k.z++;k.ga+=m.result[opp];}}}return p;}
+
+// V2.2 – bez uložené sestavy se používá původní pravidlo celé soupisky.
+function playedIn(entry, id) {
+  return !!entry && (!Array.isArray(entry.lineup) || entry.keeper === id || entry.lineup.includes(id));
+}
+
+function statistics(d) {
+  const people = d.teams.flatMap(t => t.players.map(p =>
+    ({...p, team:t.name, teamId:t.id, played:0, z:0, g:0, ga:0})));
+  for (const m of d.matches) {
+    if (!m.result) continue;
+    for (const [side,opp] of [['home','a'],['away','h']]) {
+      const entry = m.result[side];
+      for (const p of people) {
+        if (p.teamId !== m[side] || !playedIn(entry,p.id)) continue;
+        p.played++;
+        p.g += Number(entry.goals?.[p.id]) || 0;
+        if (p.id === entry.keeper) {
+          p.z++;
+          p.ga += Number(m.result[opp]) || 0;
+        }
+      }
+    }
+  }
+  return people;
+}
