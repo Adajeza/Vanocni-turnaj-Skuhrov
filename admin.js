@@ -28,6 +28,7 @@ function hideEditor() {
 async function save(n) {
   busy = true;
   try {
+    cleanEventState(n);
     if (db) {
       const current = await currentAccess();
       if (!editorAccess || current.uid !== editorAccess.uid || !allowedHere(current)) {
@@ -67,10 +68,10 @@ async function init() {
     d = data.data;
     version = data.updated_at;
     editorAccess = access;
-    $('overview-link').href = 'admin.html?v=250';
+    $('overview-link').href = 'admin.html?v=260';
     $('overview-link').textContent = 'Přehled turnajů';
     if (access.role === 'delegate') {
-      $('overview-link').href = 'tournament.html?v=250&id=' + christmasId;
+      $('overview-link').href = 'tournament.html?v=260&id=' + christmasId;
       $('overview-link').textContent = 'Veřejné výsledky';
       $('access-info').textContent = 'Zástupce · přístup do ' + czechDay(access.through) + ' včetně';
     }
@@ -90,16 +91,72 @@ $('login').onsubmit = run(async () => {
   await init();
 });
 
-function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=run(fn);$('nav').append(b);}button('Týmy',teams);button('Soupisky',players);button('Rozpis',schedule);button('Zápasy',matches);button('Záloha',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)]));a.download=eventId+'.json';a.click();URL.revokeObjectURL(a.href)});button('Odhlásit',async()=>{if(db){const {error}=await db.auth.signOut();if(error)throw error;hideEditor();await init();}});
+function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=run(fn);$('nav').append(b);}button('Týmy',teams);button('Soupisky',players);button('Rozpis',schedule);button('Zápasy',matches);button('Ocenění',awardsPage);button('Záloha',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)]));a.download=eventId+'.json';a.click();URL.revokeObjectURL(a.href)});button('Odhlásit',async()=>{if(db){const {error}=await db.auth.signOut();if(error)throw error;hideEditor();await init();}});
 function usedTeam(id){return d.matches.some(m=>m.result&&(m.home===id||m.away===id));}
 function usedPlayer(id){return d.matches.some(m=>m.result&&['home','away'].some(side=>{const r=m.result[side];return r&&(r.keeper===id||r.lineup?.includes(id)||Object.hasOwn(r.goals||{},id));}));}
 function teams(editId=null){const t=d.teams.find(t=>t.id===editId);$('view').innerHTML=`<h2>Týmy</h2>${d.teams.map(t=>`<article>${esc(t.name)} · ${esc(t.group)} <button data-edit="${esc(t.id)}">Upravit</button> <button data-delete="${esc(t.id)}">Odstranit</button></article>`).join('')}<form id="f"><label>Název <input id="name" required maxlength="100" value="${esc(t?.name)}"></label><label>Skupina <select id="group">${opts([['A','A'],['B','B']],t?.group||'A')}</select></label><button>${t?'Uložit změny':'Přidat tým'}</button>${t?'<button type="button" id="cancel">Zrušit</button>':''}</form>`;if(t)$('cancel').onclick=()=>teams();$('view').querySelectorAll('[data-edit]').forEach(b=>b.onclick=run(()=>teams(b.dataset.edit)));$('view').querySelectorAll('[data-delete]').forEach(b=>b.onclick=run(async()=>{const id=b.dataset.delete;if(usedTeam(id)||d.matches.length)throw Error('Tým nelze odstranit při existujícím rozpisu. Před zahájením jej nejprve zruš.');if(!confirm('Odstranit tým včetně celé soupisky?'))return;const n=structuredClone(d);n.teams=n.teams.filter(t=>t.id!==id);await save(n);teams();}));$('f').onsubmit=run(async()=>{const n=structuredClone(d),v=$('name').value.trim(),g=$('group').value;if(!v||n.teams.some(x=>x.id!==editId&&x.name.toLowerCase()===v.toLowerCase()))throw Error('Neplatný nebo duplicitní tým.');if(t){if(g!==t.group&&d.matches.length)throw Error('Před změnou skupiny zruš rozpis.');Object.assign(n.teams.find(x=>x.id===editId),{name:v,group:g});}else{if(d.matches.length||n.teams.length>=12)throw Error('Zruš rozpis nebo zkontroluj limit 12 týmů.');n.teams.push({id:crypto.randomUUID(),name:v,group:g,players:[]});}await save(n);teams();});}
 function players(editId=null){const old=d.teams.find(t=>t.players.some(p=>p.id===editId)),p=old?.players.find(p=>p.id===editId);$('view').innerHTML=`<h2>Soupisky</h2><form id="f"><label>Tým <select id="team">${opts(d.teams.map(t=>[t.id,t.name]),old?.id)}</select></label><label>Jméno <input id="name" required value="${esc(p?.name)}"></label><label>Číslo <input id="number" type="number" min="0" value="${esc(p?.number)}"></label><label>Pozice <select id="pos">${opts([['P','Hráč'],['G','Brankář']],p?.position||'P')}</select></label><button>${p?'Uložit změny':'Přidat'}</button>${p?'<button type="button" id="cancel">Zrušit</button>':''}</form>${rosterCards(d,true)}`;if(p)$('cancel').onclick=()=>players();$('view').querySelectorAll('[data-edit]').forEach(b=>b.onclick=run(()=>players(b.dataset.edit)));$('view').querySelectorAll('[data-delete]').forEach(b=>b.onclick=run(async()=>{const id=b.dataset.delete;if(usedPlayer(id))throw Error('Hráč je evidován v odehraném zápase. Nelze odstranit.');if(!confirm('Odstranit hráče ze soupisky?'))return;const n=structuredClone(d);for(const t of n.teams)t.players=t.players.filter(p=>p.id!==id);await save(n);players();}));$('f').onsubmit=run(async()=>{const n=structuredClone(d),t=n.teams.find(t=>t.id===$('team').value),v=$('name').value.trim(),pos=$('pos').value;if(!t||!v)throw Error('Vyber tým a jméno.');if(p&&usedPlayer(p.id)&&(t.id!==old.id||pos!==p.position))throw Error('Po evidenci v zápase nelze měnit tým ani pozici.');const entry={id:p?.id||crypto.randomUUID(),name:v,number:$('number').value,position:pos};if(p&&t.id===old.id){Object.assign(t.players.find(x=>x.id===p.id),entry);}else{if(p)n.teams.find(x=>x.id===old.id).players=n.teams.find(x=>x.id===old.id).players.filter(x=>x.id!==p.id);t.players.push(entry);}await save(n);players();});}
 function localTime(v){const x=new Date(v);return new Date(+x-x.getTimezoneOffset()*60000).toISOString().slice(0,16)}
 function schedule(){const editable=!d.matches.some(m=>m.result);$('view').innerHTML=`<h2>Generátor rozpisu</h2><p>8–12 týmů ve dvou rovnoměrných skupinách.</p><form id="f"><label>Začátek (místní čas ČR) <input id="start" type="datetime-local" required value="${d.matches.length?localTime(d.matches[0].time):eventInfo.date+'T'+(eventInfo.time||'')}"></label><label>Skupiny (min) <input id="gm" type="number" min="1" value="12" required></label><label>Play-off (min) <input id="pm" type="number" min="1" value="12" required></label><label>Finále (min) <input id="fm" type="number" min="1" value="12" required></label><label>Pauza (min) <input id="pause" type="number" min="0" value="3" required></label><button ${editable?'':'disabled'}>Vygenerovat</button></form><p>${d.matches.length} zápasů</p><button id="clear" ${editable?'':'disabled'}>Zrušit rozpis před zahájením</button>${projectBracket(d).matches.map((m,i)=>`<article><b>${m.id==='B'?'O 3. místo':esc(m.phase)} · ${m.homeVacant?'Volný los':name(m.home)} – ${m.awayVacant?'Volný los':name(m.away)} ${byeText(m)}</b><label>Čas <input type="datetime-local" id="time${i}" value="${localTime(m.time)}" ${m.result?'disabled':''}></label><label>Délka <input type="number" min="1" id="dur${i}" value="${esc(m.duration??12)}" ${m.result?'disabled':''}></label><label>Pauza po zápase <input type="number" min="0" id="gap${i}" value="${esc(m.breakAfter??3)}"></label><button data-time="${i}" ${m.result?'disabled':''}>Uložit čas a posunout další</button> ${editable&&i>0&&isGroup(m)&&isGroup(d.matches[i-1])?`<button data-up="${i}">↑ Posunout výše</button>`:''}</article>`).join('')}`;
-$('f').onsubmit=run(async()=>{if(d.matches.length&&!confirm('Nahradit dosavadní rozpis?'))return;const n=structuredClone(d);generate(n,$('start').value,+$('gm').value,+$('pm').value,+$('pause').value,+$('fm').value);await save(n);schedule();});$('clear').onclick=run(async()=>{if(!editable||!confirm('Zrušit rozpis?'))return;const n=structuredClone(d);n.matches=[];n.locked=false;delete n.withdrawn;delete n.tieOrder;await save(n);schedule();});
+$('f').onsubmit=run(async()=>{if(d.matches.length&&!confirm('Nahradit dosavadní rozpis?'))return;const n=structuredClone(d);generate(n,$('start').value,+$('gm').value,+$('pm').value,+$('pause').value,+$('fm').value);await save(n);schedule();});$('clear').onclick=run(async()=>{if(!editable||!confirm('Zrušit rozpis?'))return;const n=structuredClone(d);n.matches=[];n.locked=false;delete n.live;delete n.bestPlayer;delete n.withdrawn;delete n.tieOrder;await save(n);schedule();});
 function reflow(n,i){for(let j=i+1;j<n.matches.length;j++){const prev=n.matches[j-1],m=n.matches[j];if(m.result)throw Error('Nelze posunout již odehraný zápas.');m.time=new Date(+new Date(prev.time)+((prev.duration??12)+(prev.breakAfter??3))*60000).toISOString();}}
 $('view').querySelectorAll('[data-time]').forEach(b=>b.onclick=run(async()=>{const i=+b.dataset.time,n=structuredClone(d),m=n.matches[i],time=new Date($('time'+i).value),duration=+$('dur'+i).value,breakAfter=+$('gap'+i).value;if(!Number.isFinite(+time)||!Number.isInteger(duration)||duration<1||!Number.isInteger(breakAfter)||breakAfter<0)throw Error('Neplatný čas nebo délka.');const prev=n.matches[i-1];if(prev&&+time<+new Date(prev.time)+((prev.duration??12)+(prev.breakAfter??3))*60000)throw Error('Zápas se překrývá s předchozím.');Object.assign(m,{time:time.toISOString(),duration,breakAfter});reflow(n,i);await save(n);schedule();}));$('view').querySelectorAll('[data-up]').forEach(b=>b.onclick=run(async()=>{const i=+b.dataset.up,n=structuredClone(d),time=n.matches[i-1].time;[n.matches[i-1],n.matches[i]]=[n.matches[i],n.matches[i-1]];n.matches[i-1].time=time;reflow(n,i-1);await save(n);schedule();}));}
+function awardEditor() {
+  const people=mvpOptions(d);
+  return `<section class="panel control26">
+    <h2>Ocenění</h2>
+    <p>Nejlepšího hráče vybírá pořadatel. Po dohrání turnaje se volba zobrazí spolu s ostatními cenami.</p>
+    <label for="pick-mvp">Nejlepší hráč turnaje</label>
+    <select id="pick-mvp">${opts([['','Zatím nevybrán'],...people.map(p=>[p.id,p.team+' · '+
+      (p.number!=null&&p.number!==''?'#'+p.number+' ':'')+p.name])],d.bestPlayer||'')}</select>
+    <button id="save-mvp" type="button">Uložit volbu</button>
+    ${people.length?'':'<p>Výběr se doplní po zápisu prvního zápasu.</p>'}
+  </section>`;
+}
+function awardsPage() {
+  $('view').innerHTML=awardEditor();
+  $('save-mvp').onclick=run(async()=>{
+    const n=structuredClone(d);
+    setBestPlayer(n,$('pick-mvp').value);
+    await save(n);
+    awardsPage();
+  });
+}
+
+function adminLive() {
+  if(!d.matches.length || d.matches.every(resolved)) return '';
+  const state=liveStatus(d), m=state.current;
+  const title=m?`${name(m.home)} – ${name(m.away)}`:state.paused?'Přestávka':'Právě se nehraje';
+  const options=orderedGames(d).filter(m=>isPlayable(d,m));
+  return `<section class="panel control26">
+    <h3>Právě se hraje</h3>
+    <p><b>${title}</b>${state.manual?' · ručně vybráno':state.paused?'':' · podle rozpisu'}</p>
+    ${m?`<button type="button" id="live-edit">Zadat výsledek tohoto zápasu</button>`:''}
+    <label for="pick-live">Zobrazení na webu</label>
+    <select id="pick-live">
+      <option value="">Automaticky podle rozpisu</option>
+      <option value="pause" ${state.paused?'selected':''}>Přestávka</option>
+      ${options.map(x=>`<option value="${esc(x.id)}" ${state.manual&&x.id===m.id?'selected':''}>
+        ${gameTime(x)} · ${name(x.home)} – ${name(x.away)}</option>`).join('')}
+    </select>
+    <button id="save-live" type="button">Použít na webu</button>
+    <p>Pokud se začátek posune, vyber konkrétní zápas. Po uložení jeho výsledku se obnoví automatické zobrazení. Přestávku ukončíš změnou výběru.</p>
+  </section>`;
+}
+function bindLive() {
+  if($('live-edit')) {
+    const m=liveStatus(d).current;
+    if(m) $('live-edit').onclick=run(()=>edit(m.id));
+  }
+  if($('save-live')) $('save-live').onclick=run(async()=>{
+    const n=structuredClone(d);
+    setLive(n,$('pick-live').value);
+    await save(n);
+    matches();
+  });
+}
+
+
 function matches() {
   const projection=projectBracket(d);
   const started=playoffStarted(d), ready=groupsFinished(d);
@@ -130,7 +187,7 @@ function matches() {
       <select id="tie-${k}-${j}"><option value="">Vyber tým</option>
       ${ids.map(id=>`<option value="${esc(id)}">${name(id)}</option>`).join('')}</select>
     </label>`).join('')}</fieldset>`).join('');
-  $('view').innerHTML=`<h2>Zápasy</h2>
+  $('view').innerHTML=`<h2>Zápasy</h2>${adminLive()}
     ${!d.matches.length?'<p>Nejdřív vygeneruj rozpis.</p>':`<section class="panel seed-panel">
       <h3>${started?'Play-off probíhá nebo skončilo':'Před play-off'}</h3>
       ${out.length?`<p class="po-out">Mimo play-off · ${out.map(t=>esc(t.name)).join(', ')}</p>`:''}
@@ -145,6 +202,7 @@ function matches() {
       ${decider(m)}
       ${m.home && m.away && (isGroup(m)||d.locked)?`<button data-id="${esc(m.id)}">${m.result?'Opravit':'Zadat výsledek'}</button>`:''}
     </article>`).join('')}`;
+  bindLive();
   if($('seed')) $('seed').onclick=run(async()=>{
     const choices=ties.map(({ids},k)=>ids.map((_,j)=>$('tie-'+k+'-'+j).value));
     const n=structuredClone(d);
@@ -191,13 +249,13 @@ function edit(id) {
     }
     await save(n);
     matches();
-  });
+  },previousLineups(d,match));
 }
 run(init)();
 });
 
 // Zápis zápasu se sestavami. Změny až do uložení zůstávají ve formuláři.
-function resultEditor(container, match, teams, lockedScore, back, saveResult) {
+function resultEditor(container, match, teams, lockedScore, back, saveResult, defaults={}) {
   const get = id => document.getElementById('le-' + id);
   const old = match.result;
   const group = isGroup(match);
@@ -209,7 +267,7 @@ function resultEditor(container, match, teams, lockedScore, back, saveResult) {
     <input id="le-${id}" type="number" min="0" step="1" inputmode="numeric" value="${esc(old?.[id] ?? 0)}"
       ${id.length === 1 ? 'required' : ''} ${lockedScore ? 'readonly' : ''}></label>`;
   function card(side) {
-    const t = team(side), entry = old?.[side];
+    const t = team(side), entry = old ? old[side] : defaults[side];
     const keepers = t.players.filter(p => p.position === 'G');
     const options = keepers.map(p => `<option value="${esc(p.id)}" ${entry?.keeper === p.id ? 'selected' : ''}>${esc(displayName(p))}</option>`).join('');
     const rows = t.players.map((p,i) => {
@@ -222,12 +280,13 @@ function resultEditor(container, match, teams, lockedScore, back, saveResult) {
         <div class="le-step">
           <button type="button" id="${prefix}-minus" aria-label="Odebrat gól – ${label}">−</button>
           <input type="number" inputmode="numeric" step="1" min="0" id="${prefix}-goals"
-            aria-label="Góly – ${label}" value="${esc(checked ? entry.goals?.[p.id] ?? 0 : 0)}" required>
+            aria-label="Góly – ${label}" value="${esc(old && checked ? entry.goals?.[p.id] ?? 0 : 0)}" required>
           <button type="button" id="${prefix}-plus" aria-label="Přidat gól – ${label}">+</button>
         </div></div>`;
     }).join('');
     return `<article class="le-team">
       <h3>${esc(t.name)}</h3>
+      ${!old && defaults[side]?'<p class="le-prefill">Sestava z minulého zápasu · zkontroluj účast a brankáře.</p>':''}
       <label class="le-keeper">Brankář
         <select id="le-${side}-keeper" required><option value="">Vyber brankáře</option>${options}</select>
       </label>

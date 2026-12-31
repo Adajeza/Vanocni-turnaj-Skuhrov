@@ -1,8 +1,8 @@
 const isGroup=m=>m.id!=='B'&&['A','B'].includes(m.phase);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const blank=()=>({edition:11,year:2026,teams:[],matches:[],locked:false});
-function generate(d,start,groupMin,playMin,pause,finalMin=playMin){if(d.matches.some(m=>m.result))throw Error('Rozpis nelze přegenerovat po zahájení.');const groups=['A','B'].map(g=>d.teams.filter(t=>t.group===g).map(t=>t.id));if(d.teams.length<8||d.teams.length>12||Math.abs(groups[0].length-groups[1].length)>1)throw Error('Rozděl 8–12 týmů rovnoměrně.');const queues=groups.map((ids,i)=>{const a=[...ids];if(a.length%2)a.push(null);const out=[];for(let r=0;r<a.length-1;r++){for(let j=0;j<a.length/2;j++)if(a[j]&&a[a.length-1-j])out.push({phase:['A','B'][i],home:a[j],away:a[a.length-1-j]});a.splice(1,0,a.pop());}return out;});let time=new Date(start);if(!Number.isFinite(+time))throw Error('Neplatný začátek.');const out=[];function add(m,min){out.push({...m,id:m.id||crypto.randomUUID(),time:time.toISOString(),result:null,duration:min,breakAfter:pause});time=new Date(+time+(min+pause)*60000);}while(queues.some(q=>q.length)){for(const q of queues)if(q.length){const last=out.slice(-3);const rank=m=>last.reduce((v,x,i)=>v+([x.home,x.away].some(id=>id===m.home||id===m.away)?(i+1)**2:0),0);let best=0;for(let i=1;i<q.length;i++)if(rank(q[i])<rank(q[best]))best=i;add(q.splice(best,1)[0],groupMin);}}for(const id of ['Q1','Q2','Q3','Q4','S1','S2','B','F'])add({id,phase:id,home:null,away:null},id==='F'?finalMin:playMin);d.matches=out;d.locked=false;delete d.withdrawn;delete d.tieOrder;}
-// V2.5. Pořadí je společné pro tabulky, předběžnou projekci a potvrzené nasazení.
+function generate(d,start,groupMin,playMin,pause,finalMin=playMin){if(d.matches.some(m=>m.result))throw Error('Rozpis nelze přegenerovat po zahájení.');const groups=['A','B'].map(g=>d.teams.filter(t=>t.group===g).map(t=>t.id));if(d.teams.length<8||d.teams.length>12||Math.abs(groups[0].length-groups[1].length)>1)throw Error('Rozděl 8–12 týmů rovnoměrně.');const queues=groups.map((ids,i)=>{const a=[...ids];if(a.length%2)a.push(null);const out=[];for(let r=0;r<a.length-1;r++){for(let j=0;j<a.length/2;j++)if(a[j]&&a[a.length-1-j])out.push({phase:['A','B'][i],home:a[j],away:a[a.length-1-j]});a.splice(1,0,a.pop());}return out;});let time=new Date(start);if(!Number.isFinite(+time))throw Error('Neplatný začátek.');const out=[];function add(m,min){out.push({...m,id:m.id||crypto.randomUUID(),time:time.toISOString(),result:null,duration:min,breakAfter:pause});time=new Date(+time+(min+pause)*60000);}while(queues.some(q=>q.length)){for(const q of queues)if(q.length){const last=out.slice(-3);const rank=m=>last.reduce((v,x,i)=>v+([x.home,x.away].some(id=>id===m.home||id===m.away)?(i+1)**2:0),0);let best=0;for(let i=1;i<q.length;i++)if(rank(q[i])<rank(q[best]))best=i;add(q.splice(best,1)[0],groupMin);}}for(const id of ['Q1','Q2','Q3','Q4','S1','S2','B','F'])add({id,phase:id,home:null,away:null},id==='F'?finalMin:playMin);d.matches=out;d.locked=false;delete d.live;delete d.bestPlayer;delete d.withdrawn;delete d.tieOrder;}
+// V2.6. Pořadí je společné pro tabulky, předběžnou projekci a potvrzené nasazení.
 const withdrawn = (d,id) => !!d.withdrawn?.includes(id);
 const playoffStarted = d => d.matches.some(m => !isGroup(m) && m.result);
 const groupGames = (d,g) => d.matches.filter(m => isGroup(m) && m.phase===g);
@@ -304,31 +304,175 @@ function goalieAverage(p) {
 }
 
 // Sdílená podoba soupisky pro veřejný přehled i správu hráčů.
-function rosterCards(d,editable=false) {
+function rosterCards(d,editable=false,links={},only=null) {
   const stats=statistics(d);
   const keeperInfo=p=>p.position==='G' || p.z>0
     ? ` <span class="keeper-tag">Brankář</span>
       <small class="roster-keeper"><span title="Průměr obdržených gólů na odchytaný zápas">Průměr <b>${goalieAverage(p)}</b></span>
         <span>Odchytáno <b>${p.z}</b></span></small>`
     : '';
-  return '<div class="rosters">'+d.teams.map(t=>{
+  return '<div class="rosters">'+d.teams.filter(t=>!only||t.id===only).map(t=>{
     const players=stats.filter(p=>p.teamId===t.id).sort((a,b)=>{
       const jersey=p=>p.number==null || p.number==='' ? Infinity : Number(p.number);
       return jersey(a)-jersey(b) || a.name.localeCompare(b.name,'cs');
     });
     const body=players.map(p=>`<tr>
       <td><span class="kit-no">${p.number==null || p.number===''?'–':esc(p.number)}</span></td>
-      <td>${esc(p.name)}${keeperInfo(p)}
+      <td>${links.player?links.player(p):esc(p.name)}${keeperInfo(p)}
         ${editable?`<div class="roster-tools"><button data-edit="${esc(p.id)}">Upravit</button>
           <button data-delete="${esc(p.id)}">Odstranit</button></div>`:''}</td>
       <td>${p.played}</td><td><strong>${p.g}</strong></td></tr>`).join('');
     return `<section class="roster"><div class="roster-title">
       <div><small>Skupina ${esc(t.group)}${withdrawn(d,t.id)?' · Odstoupil z play-off':''}</small>
-      <h3>${esc(t.name)}</h3></div><b title="Počet hráčů">${players.length} <span>na soupisce</span></b></div>
+      <h3>${links.team?links.team(t.id):esc(t.name)}</h3></div><b title="Počet hráčů">${players.length} <span>na soupisce</span></b></div>
       ${body?`<table aria-label="Soupiska týmu ${esc(t.name)}"><thead><tr>
         <th>Č.</th><th>Jméno</th><th>Zápasy</th><th>Góly</th></tr></thead><tbody>${body}</tbody></table>`:
         '<p class="roster-empty">Soupiska zatím není vyplněná.</p>'}
       </section>`;
   }).join('')+'</div>';
+}
+
+
+// V2.6. Odvozené údaje patří vždy do jediného turnaje.
+function orderedGames(d) {
+  const time = m => Number.isFinite(Date.parse(m.time)) ? Date.parse(m.time) : Infinity;
+  return [...d.matches].sort((a,b)=>time(a)-time(b));
+}
+function previousLineups(d,match) {
+  const out={};
+  if(match.result) return out;
+  const games=orderedGames(d), index=games.findIndex(m=>m.id===match.id);
+  if(index<1) return out;
+  for(const side of ['home','away']) {
+    const t=d.teams.find(t=>t.id===match[side]);
+    if(!t) continue;
+    for(let i=index-1;i>=0;i--) {
+      const m=games[i];
+      if(!m.result || (m.home!==t.id && m.away!==t.id)) continue;
+      const source=m.result[m.home===t.id?'home':'away'];
+      if(source) {
+        const lineup=t.players.filter(p=>playedIn(source,p.id)).map(p=>p.id);
+        const keeper=t.players.find(p=>p.id===source.keeper && p.position==='G')?.id;
+        if(lineup.length) out[side]={lineup,keeper:keeper||'',goals:{}};
+      }
+      break;
+    }
+  }
+  return out;
+}
+
+function teamRecord(d,id) {
+  const t={id,z:0,v:0,r:0,p:0,gf:0,ga:0};
+  for(const m of d.matches) {
+    if(!m.result || (m.home!==id && m.away!==id)) continue;
+    const home=m.home===id, s=scoreInfo(m), gf=home?s.h:s.a, ga=home?s.a:s.h;
+    t.z++; t.v+=+(gf>ga); t.r+=+(gf===ga); t.p+=+(gf<ga);
+    t.gf+=gf; t.ga+=ga;
+  }
+  return t;
+}
+function playerGames(d,p) {
+  const rows=[];
+  for(const m of orderedGames(d)) {
+    if(!m.result || ![m.home,m.away].includes(p.teamId)) continue;
+    const home=m.home===p.teamId, entry=m.result[home?'home':'away'];
+    if(!playedIn(entry,p.id)) continue;
+    const sn=winner(m)===p.teamId && shootoutPlayer(m,d.teams)?.id===p.id;
+    rows.push({m,opponent:home?m.away:m.home,sn,goals:(Number(entry.goals?.[p.id])||0)+Number(sn),
+      conceded:entry.keeper===p.id?(home?m.result.a:m.result.h):null});
+  }
+  return rows;
+}
+function isPlayable(d,m) {
+  return !!(m && m.home && m.away && !m.result && !bye(m) && (isGroup(m)||d.locked));
+}
+function setLive(d,mode) {
+  if(!mode) {delete d.live;return;}
+  if(mode==='pause') {d.live={pause:true};return;}
+  const m=d.matches.find(m=>m.id===mode);
+  if(!isPlayable(d,m)) throw Error('Tento zápas nelze označit jako rozehraný.');
+  d.live={id:m.id,home:m.home,away:m.away};
+}
+function liveStatus(d,now=Date.now()) {
+  const games=orderedGames(d).filter(m=>!m.result && !bye(m));
+  const paused=!!d.live?.pause;
+  const manual=games.find(m=>isPlayable(d,m) && d.live?.id===m.id &&
+    d.live.home===m.home && d.live.away===m.away);
+  const timed=m=>{
+    const start=Date.parse(m.time);
+    return isPlayable(d,m) && start<=now && now<start+Number(m.duration)*60000;
+  };
+  const current=paused?null:(manual || games.find(timed) || null);
+  // Během řádné přestávky nepředstavujeme předchozí zápas bez zápisu jako následující.
+  const queue=current ? games.slice(games.indexOf(current)+1) : paused ? games :
+    games.filter(m=>!Number.isFinite(Date.parse(m.time)) || Date.parse(m.time)>=now);
+  const next=queue.slice(0,2);
+  return {current,next,paused:paused&&!!games.length,manual:!!manual};
+}
+const pragueClock = new Intl.DateTimeFormat('cs-CZ',{timeZone:'Europe/Prague',hour:'2-digit',minute:'2-digit'});
+const gameTime=m=>Number.isFinite(Date.parse(m.time))?pragueClock.format(new Date(m.time)):'–';
+function eventComplete(d) {
+  return !!(d.locked && winner(d.matches.find(m=>m.id==='F')) &&
+    d.matches.some(m=>m.id==='B') && d.matches.every(m=>resolved(m) &&
+      (isGroup(m) || !m.result || !!winner(m))));
+}
+function loser(m) {
+  const id=winner(m);
+  return id && m.result ? (id===m.home?m.away:m.home) : null;
+}
+function mvpOptions(d) {
+  return statistics(d).filter(p=>p.played>0)
+    .sort((a,b)=>a.team.localeCompare(b.team,'cs')||a.name.localeCompare(b.name,'cs'));
+}
+function setBestPlayer(d,id) {
+  if(!id) {delete d.bestPlayer;return;}
+  if(!mvpOptions(d).some(p=>p.id===id)) throw Error('Vyber hráče, který v tomto turnaji nastoupil.');
+  d.bestPlayer=id;
+}
+function cleanEventState(d) {
+  if(d.live?.id && !liveStatus(d).manual) delete d.live;
+  if(d.live?.pause && !d.matches.some(m=>!resolved(m))) delete d.live;
+  if(d.bestPlayer && !mvpOptions(d).some(p=>p.id===d.bestPlayer)) delete d.bestPlayer;
+}
+// Umístění odvodíme z výsledků. Skupinová pravidla a nasazení zůstávají beze změny.
+function finalPlaces(d) {
+  if(!eventComplete(d)) return null;
+  const get=id=>d.matches.find(m=>m.id===id);
+  const placed=[], seen=new Set(), byId=new Map(d.teams.map(t=>[t.id,t]));
+  const groupRows=['A','B'].flatMap(g=>standings(d,g));
+  const stats=new Map(groupRows.map(r=>[r.id,r]));
+  // Porovnání týmů z různých skupin pro 5.–8. místo a zvlášť pro nepostupující.
+  const compare=(a,b)=>b.b-a.b || (b.gf-b.ga)-(a.gf-a.ga) || b.gf-a.gf;
+  function addRound(ids) {
+    const rows=[...new Set(ids)].filter(id=>id && !seen.has(id) && !withdrawn(d,id) && stats.has(id))
+      .map(id=>stats.get(id)).sort((a,b)=>compare(a,b) || byId.get(a.id).name.localeCompare(byId.get(b.id).name,'cs'));
+    for(let i=0;i<rows.length;) {
+      let j=i+1;
+      while(j<rows.length && !compare(rows[i],rows[j])) j++;
+      const start=placed.length+1, end=placed.length+j-i;
+      for(const row of rows.slice(i,j)) {
+        seen.add(row.id);
+        placed.push({...row,start,end,label:start+'.'});
+      }
+      i=j;
+    }
+  }
+  for(const key of ['F','B']) {
+    addRound([winner(get(key))]);
+    addRound([loser(get(key))]);
+  }
+  addRound(['Q1','Q2','Q3','Q4'].map(id=>loser(get(id))));
+  addRound(groupRows.map(t=>t.id));
+  for(const t of d.teams) if(withdrawn(d,t.id)) placed.push({id:t.id,label:'–',out:true});
+  return placed;
+}
+function eventAwards(d) {
+  if(!eventComplete(d)) return null;
+  const players=statistics(d);
+  return {
+    scorer:leaderboard(players).filter(p=>p.rank===1 && p.g>0),
+    keeper:leaderboard(players,true).filter(p=>p.rank===1),
+    mvp:players.filter(p=>p.played && p.id===d.bestPlayer)
+  };
 }
 

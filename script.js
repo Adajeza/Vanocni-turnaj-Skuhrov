@@ -1,4 +1,4 @@
-// Florbal Skuhrov V2.5 – veřejná stránka jednoho turnaje
+// Florbal Skuhrov V2.6 – veřejná stránka jednoho turnaje
 boot(async () => {
   if (!eventInfo || !new URLSearchParams(location.search).get('id')) {
     location.replace('index.html');
@@ -6,14 +6,21 @@ boot(async () => {
   }
   const $ = id => document.getElementById(id);
   document.title = $('title').textContent = eventInfo.title;
-  $('event-admin').href = 'tournament-admin.html?v=250&id=' + encodeURIComponent(eventId);
+  $('event-admin').href = 'tournament-admin.html?v=260&id=' + encodeURIComponent(eventId);
   document.body.classList.add(eventInfo.theme);
   document.querySelector('.hero-sub').textContent = 'Florbal Skuhrov · Oficiální výsledkový servis';
   document.querySelector('.hero-kicker').textContent = eventInfo.theme === 'summer'
     ? '☀ FLORBAL • SKUHROV ☀' : '❄ FLORBAL • SKUHROV ❄';
 
   let d = eventBlank(eventInfo);
-  let tab = 'Tabulky';
+  let tab = 'Tabulky', chosen = false;
+  const teamLink = id => team(id)
+    ? `<button type="button" class="pf-link" data-team-id="${esc(id)}" aria-haspopup="dialog">${name(id)}</button>`
+    : name(id);
+  function playerLink(p) {
+    const id=p.teamId || d.teams.find(t=>t.players.includes(p))?.id;
+    return `<button type="button" class="pf-link" data-team-id="${esc(id)}" data-player-id="${esc(p.id)}" aria-haspopup="dialog">${esc(p.name)}</button>`;
+  }
   const team = id => d.teams.find(t => t.id === id);
   const name = id => esc(team(id)?.name || 'Bude určeno');
   const stages = {
@@ -27,7 +34,7 @@ boot(async () => {
     F: ['Vítěz SF 1', 'Vítěz SF 2'], B: ['Poražený SF 1', 'Poražený SF 2']
   };
   const phase = m => isGroup(m) ? 'Skupina ' + esc(m.phase) : esc(stages[m.id] || m.phase);
-  const sideName = (m, side) => m[side+'Vacant'] ? 'Volný los' : m[side] ? name(m[side]) :
+  const sideName = (m, side) => m[side+'Vacant'] ? 'Volný los' : m[side] ? teamLink(m[side]) :
     esc(slots[m.id]?.[side === 'home' ? 0 : 1] || 'Bude určeno');
   const dateFormat = new Intl.DateTimeFormat('cs-CZ', {
     timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', year: 'numeric',
@@ -47,24 +54,39 @@ boot(async () => {
   const trigger = m => `type="button" ${scoreInfo(m)?.sn ? `title="${esc(scoreInfo(m).text)}"` : ''} aria-haspopup="dialog" aria-controls="match-detail" data-match-id="${esc(m.id)}"`;
   const detailLink = '<span class="md-link">Detail <span aria-hidden="true">›</span></span>';
 
+  const cardButton=m=>`<button ${trigger(m)} class="card-action" aria-label="Detail zápasu · ${phase(m)} · ${name(m.home)} – ${name(m.away)}"></button>`;
   function match(m) {
     const sn = shootout(m) || byeText(m);
-    return `<button ${trigger(m)} class="md-row${sn ? ' md-has-sn' : ''}">
+    return `<div class="linked-card md-row${sn ? ' md-has-sn' : ''}">
       <span class="md-meta"><b>${phase(m)}</b>${bye(m)?'':' · '+kickOff(m)}</span>
       <span class="md-pair"><span>${sideName(m, 'home')}</span>
         <strong>${score(m)}</strong><span>${sideName(m, 'away')}</span></span>
       ${sn ? `<span class="md-penalties">${sn}</span>` : ''}
-      ${detailLink}
-    </button>`;
+      ${detailLink}${cardButton(m)}
+    </div>`;
   }
 
   function nextCard() {
-    const m = d.matches.filter(m => !m.result && m.home && m.away && Number.isFinite(Date.parse(m.time)))
-      .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))[0];
-    return m ? `<button ${trigger(m)} class="next-card">
-      <small>NEJBLIŽŠÍ NEDOHRANÝ ZÁPAS · ${phase(m)}</small>
-      <strong>${name(m.home)} — ${name(m.away)}</strong>
-      <span>${kickOff(m)}</span>${detailLink}</button>` : '';
+    const {current,next,paused,manual}=liveStatus(d);
+    if(!current && !next.length && !paused) return '';
+    function game(m,active) {
+      return `<div class="field-game linked-card">
+        <time>${gameTime(m)}</time>
+        <div><small>${phase(m)}${active&&!manual?' · podle rozpisu':''}</small>
+          <div class="field-pair">${sideName(m,'home')} <span>–</span> ${sideName(m,'away')}</div></div>
+        ${cardButton(m)}
+      </div>`;
+    }
+    return `<section class="field-board${current||paused?'':' upcoming-only'}" aria-label="Průběh turnaje">
+      ${current||paused?`<div class="now-game"><h3>${paused?'Přestávka':'<i></i> Právě se hraje'}</h3>
+        ${current?game(current,true):'<p>Čeká se na pokračování turnaje.</p>'}</div>`:''}
+      ${next.length?`<div class="later-games"><h3>Následuje</h3>${next.map(m=>game(m,false)).join('')}</div>`:''}
+    </section>`;
+  }
+  let liveMarkup;
+  function refreshBoard() {
+    const html=nextCard();
+    if(html!==liveMarkup) { $('next-match').innerHTML=html; liveMarkup=html; }
   }
 
   function playoff() {
@@ -77,15 +99,15 @@ boot(async () => {
         </span>`).join('');
       const body = `<span class="po-label">${stages[id]}${m ? detailLink : ''}</span>${sides}
         <span class="po-note">${r?.sn ? r.text : byeText(m) || shootout(m) || kickOff(m)}</span>`;
-      return m ? `<button ${trigger(m)} class="po-tile po-${id}">${body}</button>`
+      return m ? `<div class="linked-card po-tile po-${id}">${body}${cardButton(m)}</div>`
         : `<article class="po-tile po-${id}">${body}</article>`;
     }
     const champion = d.locked && winner(get('F'));
     const out = d.teams.filter(t=>withdrawn(d,t.id));
     return `<div class="po-wrap"><h2>Play-off</h2>
       <p class="po-intro">${d.locked ? 'Vyřazovací část turnaje' : 'Pavouk průběžně ukazuje jistá místa. Nasazení po skupinách potvrdí pořadatel.'}</p>
-      ${out.length?`<p class="po-out">Mimo play-off · ${out.map(t=>esc(t.name)).join(', ')}<br>Pořadí pro nasazení se počítá bez těchto týmů.</p>`:''}
-      ${champion ? `<div class="po-champion">🏆 Vítěz turnaje: ${name(champion)}</div>` : ''}
+      ${out.length?`<p class="po-out">Mimo play-off · ${out.map(t=>teamLink(t.id)).join(', ')}<br>Pořadí pro nasazení se počítá bez těchto týmů.</p>`:''}
+      ${champion ? `<div class="po-champion">🏆 Vítěz turnaje · ${teamLink(champion)}</div>` : ''}
       <div class="po-grid"><h3 class="po-h1">Čtvrtfinále</h3><h3 class="po-h2">Semifinále</h3><h3 class="po-h3">Finále</h3>
         ${['Q1','Q2','Q3','Q4','S1','S2','F'].map(tile).join('')}
         <div class="po-link po-l1"></div><div class="po-link po-l2"></div><div class="po-link po-l3"></div>
@@ -96,7 +118,7 @@ boot(async () => {
     if (!player) return `<span class="md-muted">${fallback}</span>`;
     const number = player.number == null || player.number === '' ? '' :
       `<span class="md-number">#${esc(player.number)}</span>`;
-    return `<span class="md-person">${number}<span>${esc(player.name || fallback)}</span></span>`;
+    return `<span class="md-person">${number}<span>${player.name ? playerLink(player) : fallback}</span></span>`;
   }
 
   function sideDetail(m, side, scorer) {
@@ -150,49 +172,141 @@ boot(async () => {
       <p class="md-time">${bye(m)?byeText(m):kickOff(m)+duration}</p>
       <div class="md-pair" id="detail-score"><span>${sideName(m,'home')}</span>
         <strong>${m.result ? score(m) : bye(m) ? '–' : 'vs'}</strong><span>${sideName(m,'away')}</span></div>
-      ${sn ? `<p class="md-sn">${sn}${win ? `<br>Po základní době ${esc(m.result.h)}:${esc(m.result.a)} · Nájezdy ${esc(m.result.sh)}:${esc(m.result.sa)}<br>Vítěz · ${name(win)}` : ''}</p>` : ''}
-      ${scorer ? `<p class="md-decider-name">Rozhodující nájezd · <b>${esc(scorer.name)}</b></p>` : ''}
+      ${sn ? `<p class="md-sn">${sn}${win ? `<br>Po základní době ${esc(m.result.h)}:${esc(m.result.a)} · Nájezdy ${esc(m.result.sh)}:${esc(m.result.sa)}<br>Vítěz · ${teamLink(win)}` : ''}</p>` : ''}
+      ${scorer ? `<p class="md-decider-name">Rozhodující nájezd · <b>${playerLink(scorer)}</b></p>` : ''}
     </div>
-    ${bye(m) ? `<p class="md-wait">${win ? name(win)+' · '+byeText(m).toLowerCase() : byeText(m)}
+    ${bye(m) ? `<p class="md-wait">${win ? teamLink(win)+' · '+byeText(m).toLowerCase() : byeText(m)}
         <span>Tento zápas se nehraje a nepočítá se do statistik.</span></p>` :
       m.result ? `<div class="md-teams">${sideDetail(m, 'home', scorer)}${sideDetail(m, 'away', scorer)}</div>`
       : `<p class="md-wait">${m.home && m.away ? 'Výsledek zatím není zapsaný.' : 'Týmy zatím nejsou určené.'}
         <span>Po zápase se tu zobrazí skóre, hráči s počtem gólů a brankáři.</span></p>`}`;
   }
 
-  // Detail používá jen aktuální turnaj a stejné načtení dat jako výsledky.
-  const dialog = $('match-detail');
-  let selected = null, origin = null;
-  const findMatch = id => d.matches.find(m => String(m.id) === id);
-  document.querySelector('main').addEventListener('click', event => {
-    const button = event.target.closest('button[data-match-id]');
-    if (!button) return;
-    const m = findMatch(button.dataset.matchId);
-    if (!m) return;
-    selected = String(m.id);
-    origin = button.closest('#next-match') ? $('next-match') : $('view');
-    $('detail-content').innerHTML = matchDetail(m);
-    dialog.showModal();
-    dialog.scrollTop = 0;
+  const decimal=(num,den)=>den?(num/den).toFixed(2).replace('.',','):'–';
+  const measure=(value,label)=>`<div><b>${value}</b><span>${label}</span></div>`;
+  const listSection=(title,body,empty)=>`<section class="profile-section"><h3>${title}</h3>
+    ${body||`<p class="pf-empty">${empty}</p>`}</section>`;
+  function teamProfile(id) {
+    const t=team(id);
+    if(!t) return '';
+    const record=teamRecord(d,id);
+    const scorers=leaderboard(statistics(d).filter(p=>p.teamId===id && p.g>0)).filter(p=>p.rank===1);
+    const games=orderedGames(d).filter(m=>[m.home,m.away].includes(id));
+    const done=games.filter(m=>m.result || (d.locked && resolved(m)));
+    const current=liveStatus(d).current;
+    const upcoming=games.filter(m=>!resolved(m));
+    const finished=finalPlaces(d)?.find(p=>p.id===id);
+    const teamGames=items=>items.map(m=>`<div class="pf-game linked-card">
+      <time>${gameTime(m)}</time><div><small>${m===current?'Právě se hraje · ':''}${phase(m)}</small>
+        <div>${m.home===id?'Doma proti':'Venku proti'} ${sideName(m,m.home===id?'away':'home')}</div></div>
+      <b>${m.result?scoreFor(m,id):byeText(m)||'Detail ›'}</b>${cardButton(m)}</div>`).join('');
+    return `<div class="pf-top">
+        <small>Skupina ${esc(t.group)}${withdrawn(d,id)?' · Odstoupil z play-off':finished?' · '+finished.label+' místo':''}</small>
+        <h3>${name(id)}</h3><div class="pf-numbers">
+          ${measure(record.z,'Zápasy')}${measure(record.v+' / '+record.r+' / '+record.p,'Výhry / remízy / prohry')}
+          ${measure(record.gf+':'+record.ga,'Skóre')}</div></div>
+      <div class="pf-body">
+        ${scorers.length?`<div class="pf-star"><small>${scorers.length>1?'Nejlepší střelci':'Nejlepší střelec'}</small>
+          ${scorers.map(p=>`<div>${playerLink(p)} · Góly ${p.g}</div>`).join('')}</div>`:''}
+        ${upcoming.length?listSection(upcoming.includes(current)?'Právě na hřišti a další zápasy':'Nadcházející zápasy',teamGames(upcoming),''):''}
+        ${listSection('Odehrané zápasy',teamGames(done),'Tým zatím neodehrál žádný zápas.')}
+        ${listSection('Soupiska',rosterCards(d,false,{player:playerLink},id),'')}
+      </div>`;
+  }
+  function scoreFor(m,teamId) {
+    const s=scoreInfo(m);
+    return (m.home===teamId?s.h+':'+s.a:s.a+':'+s.h)+(s.sn?' <small>po nájezdech</small>':'');
+  }
+  function personProfile(id,teamId) {
+    const p=statistics(d).find(p=>p.id===id && p.teamId===teamId);
+    if(!p) return '';
+    const games=playerGames(d,p);
+    const shirt=p.number!=null&&p.number!==''?'#'+esc(p.number)+' · ':'';
+    const rows=games.map(({m,opponent,sn,goals,conceded})=>`<div class="pf-game linked-card">
+        <time>${gameTime(m)}</time>
+        <div><small>${phase(m)} · ${scoreFor(m,teamId)}</small>${teamLink(opponent)}
+        ${conceded!==null?`<small>V brance · obdržené góly ${esc(conceded)}</small>`:''}
+        ${sn?'<small>Včetně rozhodujícího nájezdu</small>':''}</div>
+        <b class="pf-goals">${goals}</b>${cardButton(m)}
+      </div>`).join('');
+    return `<div class="pf-top">
+        <small>${shirt}${p.position==='G'?'Brankář':'Hráč'} · ${teamLink(teamId)}</small>
+        <h3>${esc(p.name)}</h3>
+        <div class="pf-numbers">${measure(p.played,'Zápasy')}${measure(p.g,'Góly')}${measure(decimal(p.g,p.played),'Góly na zápas')}</div>
+      </div>
+      <div class="pf-body">
+        ${p.position==='G'||p.z?`<div class="pf-goalie">${measure(p.z,'Odchytáno')}${measure(p.ga,'Obdržené góly')}${measure(goalieAverage(p),'Průměr v brance')}</div>`:''}
+        ${listSection('<span>Utkání a soupeři</span><span>Góly</span>',rows,'Hráč zatím do žádného zápasu nenastoupil.')}
+      </div>`;
+  }
+
+  // Jeden dialog pro tým, hráče a zápas. Při aktualizaci zachováme rozpracovanou navigaci.
+  const dialog=$('match-detail');
+  const findMatch=id=>d.matches.find(m=>String(m.id)===id);
+  let selected=null, origin=null;
+  const trail=[];
+  function renderDetail() {
+    if(!selected) return false;
+    const {kind,id,teamId}=selected;
+    const m=kind==='match' && findMatch(id);
+    const html=kind==='team'?teamProfile(id):kind==='player'?personProfile(id,teamId):m?matchDetail(m):'';
+    if(!html) return false;
+    $('detail-title').textContent=kind==='team'?'Profil týmu':kind==='player'?'Profil hráče':'Detail zápasu';
+    $('detail-back').hidden=!trail.length;
+    $('detail-content').innerHTML=html;
+    return true;
+  }
+  function openDetail(item,button) {
+    const prior=selected;
+    if(dialog.open && prior) trail.push({...prior,scroll:dialog.scrollTop});
+    else {origin=button; trail.length=0;}
+    selected=item;
+    if(!renderDetail()) {
+      if(dialog.open && prior) trail.pop();
+      selected=prior;
+      return;
+    }
+    if(!dialog.open) dialog.showModal();
+    dialog.scrollTop=0;
     document.documentElement.classList.add('md-open');
+    (trail.length?$('detail-back'):$('detail-close')).focus({preventScroll:true});
+  }
+  function goBack() {
+    if(!trail.length) return dialog.close();
+    selected=trail.pop();
+    if(!renderDetail()) return dialog.close();
+    dialog.scrollTop=selected.scroll||0;
+    (trail.length?$('detail-back'):$('detail-close')).focus({preventScroll:true});
+  }
+  function detailsClick(event) {
+    const b=event.target.closest('button[data-team-id],button[data-player-id],button[data-match-id]');
+    if(!b) return;
+    const {playerId,teamId,matchId}=b.dataset;
+    if(playerId) openDetail({kind:'player',id:playerId,teamId},b);
+    else if(teamId) openDetail({kind:'team',id:teamId},b);
+    else if(matchId) openDetail({kind:'match',id:matchId},b);
+  }
+  document.querySelector('main').addEventListener('click',detailsClick);
+  $('detail-content').addEventListener('click',detailsClick);
+  $('detail-back').addEventListener('click',goBack);
+  $('detail-close').addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('click',event=>{
+    if(event.target!==dialog) return;
+    const r=dialog.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom) dialog.close();
   });
-  $('detail-close').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('click', event => {
-    if (event.target !== dialog) return;
-    const r = dialog.getBoundingClientRect();
-    if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom)
-      dialog.close();
-  });
-  dialog.addEventListener('close', () => {
-    if (dialog.open) return;
+  dialog.addEventListener('close',()=>{
+    if(dialog.open) return;
     document.documentElement.classList.remove('md-open');
-    const back = Array.from(origin?.querySelectorAll('button[data-match-id]') || []).find(b => b.dataset.matchId === selected);
-    (back || $('nav').querySelector('[aria-pressed="true"]'))?.focus({preventScroll:true});
+    const back=origin?.isConnected?origin:$('nav').querySelector('[aria-pressed="true"]');
+    back?.focus({preventScroll:true});
     $('detail-content').replaceChildren();
-    selected = origin = null;
+    selected=origin=null;
+    trail.length=0;
   });
 
   function clock() {
+    refreshBoard();
     const times = d.matches.map(m => Date.parse(m.time)).filter(Number.isFinite);
     const start = times.length ? Math.min(...times) : Date.parse(eventInfo.date + 'T' + (eventInfo.time || '00:00') + ':00');
     if (!times.length && !eventInfo.time) {
@@ -204,13 +318,13 @@ boot(async () => {
       timeZone:'Europe/Prague',weekday:'long',day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'
     });
     const sec = Math.ceil((start - Date.now()) / 1000);
-    $('countdown').textContent = sec <= 0
-      ? d.matches.length && d.matches.every(resolved) ? 'Turnaj ukončen' : 'Turnajový den'
+    $('countdown').textContent = eventComplete(d) ? 'Turnaj ukončen' : sec <= 0 || d.live?.id
+      ? 'Turnajový den'
       : `Do začátku: ${Math.floor(sec/86400)} d · ${Math.floor(sec/3600)%24} h · ${Math.floor(sec/60)%60} min · ${sec%60} s`;
   }
 
   const table = (heads, rows) => `<div class="scroll"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
-  const playerLabel = p => `<span class="stat-name">${esc(p.name)}</span><small class="stat-team">${esc(p.team)}</small>`;
+  const playerLabel = p => `<span class="stat-name">${playerLink(p)}</span><small class="stat-team">${teamLink(p.teamId)}</small>`;
   const row = (cells, cls='') => `<tr class="${cls}">${cells.map(x => `<td>${x}</td>`).join('')}</tr>`;
   function groupTable(g) {
     let places=0;
@@ -219,7 +333,7 @@ boot(async () => {
       if(!out) places++;
       const qualifies=!out && places<=4;
       const label=out?'<small class="out-tag">Odstoupil z play-off</small>':'';
-      return row([i+1,name(t.id)+label,t.z,t.v,t.r,t.p,`${esc(t.gf)}:${esc(t.ga)}`,t.b],qualifies?'qual':'');
+      return row([i+1,teamLink(t.id)+label,t.z,t.v,t.r,t.p,`${esc(t.gf)}:${esc(t.ga)}`,t.b],qualifies?'qual':'');
     });
     return `<h2>Skupina ${g}</h2>`+table(['#','Tým','Z','V','R','P','Skóre','B'],rows);
   }
@@ -236,30 +350,60 @@ boot(async () => {
           p.rank<=3?'medal-'+(p.rank-1):'');
       }));
   }
+  function honors() {
+    const places=finalPlaces(d), awards=eventAwards(d);
+    if(!places) return `<h2>Konečné pořadí</h2><p>Po dohrání turnaje se tu zobrazí pořadí týmů a ocenění.</p>`;
+    function medal(pos) {
+      const row=places.find(t=>!t.out && t.start===pos && t.end===pos);
+      if(!row) return '';
+      return `<div class="stand stand-${pos}">
+        <div>${teamLink(row.id)}</div><b>${pos}.</b></div>`;
+    }
+    const standingsList=places.filter(t=>t.start>3 || t.out).map(t=>`<div class="end-row">
+        <b>${t.label}</b><div>${teamLink(t.id)}${t.start<t.end?'<small> · dělené místo</small>':''}</div>
+        <small>${t.out?'Odstoupení před play-off':t.start===4?'O 3. místo':
+          `Skupina ${esc(team(t.id)?.group)} · ${t.b} b. · ${esc(t.gf)}:${esc(t.ga)}`}</small></div>`).join('');
+    const prize=(label,items,view,none='Bez výherce')=>`<section class="prize"><h4>${label}</h4>
+        ${items.length?items.map(view).join(''):`<small>${none}</small>`}</section>`;
+    const person=(p,note)=>`<div>${playerLink(p)}<small>${teamLink(p.teamId)}${note?' · '+note:''}</small></div>`;
+    return `<h2>Konečné pořadí</h2>
+      <section class="final-board">
+        <div class="podium">${medal(2)}${medal(1)}${medal(3)}</div>
+        ${standingsList}
+      </section>
+      <p class="rank-help">Poražené čtvrtfinalisty řadíme podle bodů ze skupiny, pak podle rozdílu skóre a počtu vstřelených gólů. Stejně řadíme zvlášť týmy, které nepostoupily. Při úplné shodě je místo dělené.</p>
+      <h2>Ocenění turnaje</h2>
+      <div class="prizes">
+        ${prize('Nejlepší střelec',awards.scorer,p=>person(p,`Góly ${p.g} · Zápasy ${p.played}`))}
+        ${prize('Nejlepší brankář',awards.keeper,p=>person(p,`Průměr ${goalieAverage(p)} · Odchytáno ${p.z}`))}
+        ${prize('Nejlepší hráč turnaje',awards.mvp,p=>person(p,'Volba pořadatele'),'Pořadatel zatím nevybral hráče.')}
+      </div>`;
+  }
   function content() {
+    if (tab==='Konečné pořadí') return honors();
     if (tab==='Tabulky') return ['A','B'].map(groupTable).join('');
     if (tab==='Rozpis' || tab==='Výsledky')
       return d.matches.filter(m=>tab==='Rozpis'||m.result||(d.locked && resolved(m))).map(match).join('');
     if (tab==='Play-off') return playoff();
-    if (tab==='Soupisky') return '<h2>Soupisky</h2>'+rosterCards(d);
+    if (tab==='Soupisky') return '<h2>Soupisky</h2>'+rosterCards(d,false,{team:teamLink,player:playerLink});
     if (tab==='Střelci' || tab==='Brankáři') return ranking(tab==='Brankáři');
   }
 
   function render() {
+    const complete=eventComplete(d);
+    if(!chosen || (!complete && tab==='Konečné pořadí')) tab=complete?'Konečné pořadí':'Tabulky';
+    endTab.hidden=!complete;
     clock();
-    $('next-match').innerHTML = nextCard();
     for (const b of $('nav').children) b.setAttribute('aria-pressed', String(b.textContent === tab));
     $('view').innerHTML = content() || '<p>Zatím nejsou žádná data.</p>';
-    if (dialog.open) {
-      const m = findMatch(selected);
-      if (m) $('detail-content').innerHTML = matchDetail(m);
-      else dialog.close();
-    }
+    if(dialog.open && !renderDetail()) dialog.close();
   }
-  for (const t of ['Tabulky','Rozpis','Výsledky','Play-off','Soupisky','Střelci','Brankáři']) {
+  let endTab;
+  for (const t of ['Tabulky','Rozpis','Výsledky','Play-off','Soupisky','Střelci','Brankáři','Konečné pořadí']) {
     const b = document.createElement('button');
     b.textContent = t;
-    b.onclick = () => { tab = t; render(); };
+    if(t==='Konečné pořadí') { endTab=b; b.id='end-tab'; b.hidden=true; }
+    b.onclick = () => { chosen=true; tab = t; render(); };
     $('nav').append(b);
   }
 

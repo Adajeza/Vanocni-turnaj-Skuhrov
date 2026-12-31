@@ -1,1 +1,79 @@
-<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Florbal Skuhrov</title><link rel="stylesheet" href="style.css?v=201"><body><header><h1>FLORBAL SKUHROV</h1><p>Oficiální turnajový portál</p></header><main><p>V2.5 · Oficiální turnajový portál</p><div id="events"></div></main><footer><a href="admin.html?v=250">Administrace všech turnajů</a></footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="logic.js?v=250"></script><script src="portal.js?v=250"></script><script>boot(()=>{const items=catalog().filter(e=>e.status!=='hidden').sort((a,b)=>a.date.localeCompare(b.date));function cards(list){return list.map(e=>`<article class="event-card ${e.theme==='summer'?'summer-card':''}"><small>${e.theme==='summer'?'☀ LETNÍ TURNAJ':'❄ VÁNOČNÍ TURNAJ'}</small><h2>${esc(e.title)}</h2><p>${esc(eventDate(e))}</p><p>${e.teamsCount} týmů</p><a class="portal-button" href="tournament.html?v=250&id=${encodeURIComponent(e.id)}">Vstoupit do turnaje</a></article>`).join('')||'<p>Zatím žádné turnaje.</p>'}document.getElementById('events').innerHTML='<h2>Nadcházející turnaje</h2>'+cards(items.filter(e=>e.status!=='archive'))+'<h2>Archiv turnajů</h2>'+cards(items.filter(e=>e.status==='archive'));});</script></body></html>
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Florbal Skuhrov</title>
+  <link rel="stylesheet" href="style.css?v=201">
+  <link rel="stylesheet" href="match-detail.css?v=260">
+</head>
+<body>
+  <header><h1>FLORBAL SKUHROV</h1><p>Oficiální turnajový portál</p></header>
+  <main>
+    <p id="home-status" role="status">Načítání turnajů…</p>
+    <div id="events"></div>
+  </main>
+  <footer><a href="admin.html?v=260">Administrace všech turnajů</a> · V2.6</footer>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="logic.js?v=260"></script>
+  <script src="portal.js?v=260"></script>
+  <script>
+  (() => {
+    const target=document.getElementById('events'), status=document.getElementById('home-status');
+    let busy=false,lastHtml='',items=[];
+    function board(d) {
+      if(!d?.matches?.length || !d.teams?.length) return '';
+      const {current,next,paused,manual}=liveStatus(d);
+      if(!current&&!next.length&&!paused) return '';
+      const label=id=>esc(d.teams.find(t=>t.id===id)?.name||'Bude určeno');
+      const game=m=>`<div><time>${gameTime(m)}</time>${label(m.home)} – ${label(m.away)}</div>`;
+      return `<div class="mini-live">
+        ${paused?'<small>Přestávka</small>':''}
+        ${current?`<small><i></i> Právě se hraje${manual?'':' · podle rozpisu'}</small>${game(current)}`:''}
+        ${next.length?'<small>Následuje</small>'+next.map(game).join(''):''}
+      </div>`;
+    }
+    function card({meta:e,data:d}) {
+      const summer=e.theme==='summer', done=d?.matches?.length&&eventComplete(d);
+      return `<article class="event-card ${summer?'summer-card':'winter-card'}">
+        <small>${summer?'☀ LETNÍ TURNAJ':'❄ VÁNOČNÍ TURNAJ'}</small>
+        <h2>${esc(e.title)}</h2><p>${esc(eventDate(e))}</p><p>${d?.teams?.length||0} týmů</p>
+        ${e.status==='archive'||done?'':board(d)}
+        <a class="portal-button" href="tournament.html?v=260&amp;id=${encodeURIComponent(e.id)}">${done?'Konečné pořadí a výsledky':'Vstoupit do turnaje'}</a>
+      </article>`;
+    }
+    function render() {
+      const list=filter=>items.filter(({meta:e})=>filter(e)).map(card).join('')||'<p>Zatím žádné turnaje.</p>';
+      const html='<h2>Turnaje</h2>'+list(e=>e.status!=='archive')+
+        '<h2>Archiv turnajů</h2>'+list(e=>e.status==='archive');
+      if(lastHtml!==html) {target.innerHTML=html;lastHtml=html;}
+    }
+    async function refresh() {
+      if(busy||document.hidden) return;
+      busy=true;
+      try {
+        // Stejné zdroje jako v katalogu. Původní turnaj má vlastní řádek.
+        const [catalog,old]=await Promise.all([
+          db.from('turnaje_v2').select('id,meta,data'),
+          db.from('turnaj').select('data').eq('id',1).single()
+        ]);
+        if(catalog.error) throw catalog.error;
+        if(old.error) throw old.error;
+        items=catalog.data.filter(r=>r.meta?.status!=='hidden').map(r=>{
+          const data=r.id===defaults[0].id?old.data.data:r.data;
+          return {meta:{...r.meta,id:r.id},data:data?.matches?.length&&r.meta?.status!=='archive'?projectBracket(data):data};
+        }).sort((a,b)=>a.meta.date.localeCompare(b.meta.date));
+        render();
+        status.textContent='';
+      } catch(e) {status.textContent='Aktualizace turnajů se nezdařila. '+e.message;}
+      finally { busy=false; }
+    }
+    refresh();
+    setInterval(refresh,30000);
+    document.addEventListener('visibilitychange',refresh);
+  })();
+  </script>
+</body>
+</html>
+

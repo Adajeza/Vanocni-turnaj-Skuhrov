@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Florbal Skuhrov</title>
   <link rel="stylesheet" href="style.css?v=201">
-  <link rel="stylesheet" href="match-detail.css?v=250">
+  <link rel="stylesheet" href="match-detail.css?v=260">
 </head>
 <body class="public-site">
   <header class="hero">
@@ -19,12 +19,13 @@
   <nav id="nav" aria-label="Sekce turnaje"></nav>
   <main>
     <p id="status" role="status"></p>
-    <div id="next-match"></div>
+    <div aria-live="polite" id="next-match"></div>
     <div id="view"></div>
   </main>
-  <footer><a id="event-admin" href="admin.html?v=250">Administrace</a></footer>
-  <dialog id="match-detail" aria-labelledby="detail-title" aria-describedby="detail-score">
+  <footer><a id="event-admin" href="admin.html?v=260">Administrace</a></footer>
+  <dialog id="match-detail" aria-labelledby="detail-title">
     <div class="md-bar">
+      <button type="button" id="detail-back" hidden>← Zpět</button>
       <h2 id="detail-title">Detail zápasu</h2>
       <button id="detail-close" type="button" aria-label="Zavřít detail zápasu" autofocus>
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -36,8 +37,8 @@
   </dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="logic.js?v=250"></script>
-  <script src="portal.js?v=250"></script>
-  <script src="script.js?v=250"></script>
+  <script src="logic.js?v=260"></script>
+  <script src="portal.js?v=260"></script>
+  <script src="script.js?v=260"></script>
 </body>
 </html>

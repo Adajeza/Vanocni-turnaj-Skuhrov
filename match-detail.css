@@ -1,4 +1,4 @@
-/* V2.5 • Karty zápasů a detail na veřejné stránce turnaje */
+/* V2.6 • Karty zápasů a detail na veřejné stránce turnaje */
 .public-site [data-match-id] {
   width: 100%;
   text-align: left;
@@ -265,7 +265,7 @@ html.md-open { overflow: hidden; }
   .md-row .md-pair strong { min-width: 2.2em; }
 }
 
-/* V2.5 • Zápis hráčů, kteří nastoupili */
+/* V2.6 • Zápis hráčů, kteří nastoupili */
 .le-form { color: #17382b; overflow-wrap: anywhere; }
 .le-form h2 { font-size: clamp(20px,4vw,25px); margin: 18px 0 12px; }
 .le-form h3 { margin: 18px 0 6px; }
@@ -322,7 +322,7 @@ html.md-open { overflow: hidden; }
   .le-step input[type=number] { width: 38px; }
   .le-head span:last-child, .le-player[data-active=false]::after { width: 110px; }
 }
-/* V2.5 • Sestavy, pořadí a předběžné nasazení */
+/* V2.6 • Sestavy, pořadí a předběžné nasazení */
 .rosters {
   --field:#163f30; --accent:#f4d988;
   display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));
@@ -391,7 +391,7 @@ html.md-open { overflow: hidden; }
   .withdraw-row button { max-width:110px; }
 }
 
-/* V2.5 • Rozhodující nájezd */
+/* V2.6 • Rozhodující nájezd */
 .le-form .le-decider {
   margin:16px 0 0; padding:16px 18px; border-radius:12px;
   background:#f7fbf6; border:1px solid #bdcfbd; border-left:5px solid #c5a453;
@@ -412,4 +412,133 @@ html.md-open { overflow: hidden; }
 }
 .roster-keeper span { white-space:nowrap; }
 .roster-keeper b { color:var(--field); font-weight:750; font-variant-numeric:tabular-nums; }
+
+
+/* V2.6 · Týmy, hráči a zápasy */
+.pf-link {
+  display:inline; margin:0; border:0; padding:0; min-height:0;
+  background:transparent; color:inherit; font:inherit; line-height:inherit; text-align:inherit;
+  text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1px;
+  text-decoration-color:rgba(116,150,124,.52); border-radius:3px; overflow-wrap:anywhere;
+}
+.pf-link:hover { text-decoration-color:currentColor; }
+.linked-card { position:relative; isolation:isolate; overflow-wrap:anywhere; }
+.linked-card .pf-link { position:relative; z-index:2; }
+.public-site .linked-card .card-action {
+  position:absolute; inset:0; width:100%; height:100%; padding:0; border:0; z-index:1;
+  background:transparent; border-radius:inherit; color:inherit;
+}
+.public-site .card-action:focus-visible { outline-offset:-3px; }
+.linked-card:hover .md-link { text-decoration:underline; }
+.po-tile .pf-link,.roster-title .pf-link,.md-board .pf-link,.pf-top .pf-link,.now-game .pf-link {
+  text-decoration-color:#e4eed477;
+}
+.po-win .pf-link { text-decoration-color:#825f2a66; }
+#detail-back { background:#ffffff19; font-size:14px; padding:9px 10px; }
+.md-bar { gap:12px; z-index:4; }
+.md-bar h2 { flex:1; }
+.pf-top { text-align:center; background:var(--field); color:white; padding:18px 22px 24px; border-bottom:3px solid var(--gold); }
+.pf-top>small { color:var(--gold); font-weight:650; }
+.pf-top h3 { margin:6px 0 20px; font-size:clamp(22px,5vw,30px); line-height:1.16; }
+.pf-numbers,.pf-goalie { display:flex; text-align:center; justify-content:space-evenly; }
+.pf-numbers div,.pf-goalie div { flex:1; min-width:0; padding:0 6px; }
+.pf-numbers div:nth-child(2) { flex:1.5; }
+.pf-numbers div+div { border-left:1px solid #ffffff3d; }
+.pf-numbers span,.pf-goalie span { display:block; font-size:12px; padding-top:4px; }
+.pf-numbers b,.pf-goalie b { font-size:clamp(18px,4vw,25px); font-variant-numeric:tabular-nums; }
+.pf-top b { color:var(--gold); }
+.pf-body { padding:18px 24px 24px; }
+.profile-section { margin:0; padding:0; }
+.profile-section+.profile-section,.pf-star+.profile-section,.pf-goalie+.profile-section { margin-top:20px; }
+.profile-section>h3 { display:flex; justify-content:space-between; margin:0 0 9px; font-size:16px; }
+.profile-section>h3>span+span { font-size:13px; align-self:center; padding-right:8px; }
+.pf-goalie,.pf-star { background:#edf5ee; border-radius:10px; padding:12px; }
+.pf-star { display:flex; align-items:center; flex-wrap:wrap; gap:5px 18px; color:#64470e; background:#fff3d4; font-weight:700; font-size:15px; }
+.pf-star small { text-transform:uppercase; font-size:11px; letter-spacing:.07em; color:#70520f; }
+.pf-empty { font-size:14px; color:#495e56; }
+.pf-game,.field-game { display:grid; grid-template-columns:52px minmax(0,1fr) auto; align-items:center; gap:8px; padding:11px 6px; font-size:15px; font-weight:650; }
+.pf-game { border-top:1px solid #dfe9e1; }
+.pf-game time,.field-game time { font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
+.pf-game small,.field-game small { font-size:12px; display:block; color:#52695d; font-weight:500; }
+.pf-game small small { display:inline; }
+.pf-game b { font-variant-numeric:tabular-nums; text-align:right; }
+.pf-goals { color:#745519; background:#fff1d2; min-width:32px; border-radius:6px; padding:7px; text-align:center!important; }
+.profile-section .rosters { margin:0; }
+.profile-section .roster-title { display:none; }
+.profile-section .roster { border-radius:9px; }
+
+/* Jedno hřiště */
+.field-board { display:flex; flex-wrap:wrap; background:white; border:1px solid #d4dfd5;
+  border-radius:14px; overflow:hidden; box-shadow:0 4px 14px #112c1c09; margin:0 0 20px; }
+.field-board h3 { font-size:12px; font-weight:800; letter-spacing:.11em; text-transform:uppercase; margin:0 0 6px; }
+.field-board>div { flex:1 1 320px; min-width:0; padding:16px 21px; }
+.field-board .field-game { padding:8px 0; grid-template-columns:50px minmax(0,1fr); }
+.now-game { color:white; background:#143f2d; display:flex; flex-direction:column; justify-content:center; }
+.now-game h3,.now-game time { color:#f8df98; }
+.now-game i,.mini-live i { display:inline-block; width:8px; height:8px; background:#94ecaa; margin-right:6px; border-radius:50%; box-shadow:0 0 0 4px #94ecaa20; }
+.now-game small { color:#d5e9d8; margin-bottom:3px; }
+.now-game .field-pair { font-size:clamp(17px,2.4vw,22px); line-height:1.28; }
+.field-pair>span { opacity:.63; }
+.later-games h3 { color:#52695d; }
+.later-games .field-game+.field-game { border-top:1px solid #dae4dc; }
+.field-board.upcoming-only .later-games { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 16px; }
+.upcoming-only h3 { grid-column:1/-1; }
+.upcoming-only .later-games .field-game+.field-game { border-top:0; border-left:1px solid #dae4dc; padding-left:20px; }
+.mini-live { margin:14px 0; padding:14px; border-radius:10px; background:#ffffff12; overflow-wrap:anywhere; }
+.event-card .mini-live small { display:block; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.08em; }
+.mini-live small:not(:first-child) { margin-top:14px; }
+.mini-live div { margin-top:5px; font-weight:600; }
+.mini-live time { display:inline-block; min-width:54px; font-variant-numeric:tabular-nums; }
+#home-status:empty { display:none; }
+
+/* Pořadí a ceny */
+.public-site #nav #end-tab { background:#f6dfa3; color:#193e2d; }
+.public-site #nav #end-tab[aria-pressed=true] { border-color:#ffe8a6; box-shadow:inset 0 -4px 0 #b2903c; }
+.final-board { border:1px solid #d6e2d8; border-radius:15px; overflow:hidden; background:white; }
+.podium {
+  padding:28px 5% 0; background:radial-gradient(ellipse at 50% 120%,#3f7b50,transparent 70%),#113a2b; color:white;
+  display:flex; justify-content:center; align-items:flex-end; gap:8px;
+}
+.stand { text-align:center; flex:1; max-width:295px; min-width:0; }
+.stand>div { padding:0 3px 12px; font-size:clamp(14px,2vw,20px); font-weight:750; overflow-wrap:anywhere; }
+.stand b {
+  display:flex; height:62px; align-items:center; justify-content:center; color:#432811; border-radius:10px 10px 0 0;
+  font-size:28px; background:linear-gradient(164deg,#f3d0a6,#cb9263); box-shadow:inset 0 4px 0 #fff4;
+}
+.stand-1 b { height:134px; background:linear-gradient(164deg,#ffedae,#dbb345); font-size:44px; }
+.stand-1>div { color:#ffe8a4; }
+.stand-2 b { height:96px; background:linear-gradient(164deg,#f1f5f4,#b9c9cc); color:#283d3a; }
+.end-row { display:grid; grid-template-columns:80px minmax(0,1fr) auto; padding:14px 24px; gap:12px; font-weight:650; align-items:center; overflow-wrap:anywhere; }
+.end-row+.end-row { border-top:1px solid #e6ece6; }
+.end-row small { font-weight:500; }
+.end-row .pf-link { justify-self:start; }
+.prizes { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; }
+.prize { grid-column:span 2; background:white; border:1px solid #d6e2d8; border-radius:12px; border-top:4px solid #c5a453; padding:18px; overflow-wrap:anywhere; }
+
+.prize h4 { color:#435f51; font-size:13px; margin:0 0 10px; }
+.prize div { font-size:19px; font-weight:750; }
+.prize div+div { margin-top:12px; }
+.prize small { display:block; font-weight:500; font-size:13px; margin-top:5px; color:#52695d; }
+.control26 label { color:#365444; font-weight:700; }
+.control26 select { margin:0 4px 8px 0; max-width:100%; }
+.control26 p { font-size:14px; }
+.le-team .le-prefill { font-size:13px; background:#e8f4e9; padding:9px; color:#215936; border-radius:7px; }
+@media(max-width:700px) {
+  .pf-body { padding:16px 13px 20px; }
+  .pf-top { padding:18px 10px; }
+  .pf-game { grid-template-columns:42px minmax(0,1fr) auto; gap:6px; padding:10px 3px; font-size:14px; }
+  .pf-game time { font-size:12px; }
+  .field-board>div { padding:14px; }
+  .field-board.upcoming-only .later-games { display:block; }
+  .upcoming-only .later-games .field-game+.field-game { border-top:1px solid #dae4dc; border-left:0; padding-left:0; }
+  .podium { padding:22px 8px 0; gap:5px; }
+  .stand b { height:45px; font-size:22px; }
+  .stand-1 b { height:98px; font-size:34px; }
+  .stand-2 b { height:72px; }
+  .end-row { grid-template-columns:55px minmax(0,1fr) auto; padding:12px; font-size:14px; gap:7px; }
+  .end-row small { max-width:95px; }
+  .prizes { grid-template-columns:1fr; gap:9px; }
+  .prize { grid-column:1; padding:14px; }
+  .control26 select { width:100%; }
+}
 
