@@ -1,4 +1,4 @@
-/* V2.2 • Karty zápasů a detail na veřejné stránce turnaje */
+/* V2.5 • Karty zápasů a detail na veřejné stránce turnaje */
 .public-site [data-match-id] {
   width: 100%;
   text-align: left;
@@ -265,7 +265,7 @@ html.md-open { overflow: hidden; }
   .md-row .md-pair strong { min-width: 2.2em; }
 }
 
-/* V2.2 • Zápis hráčů, kteří nastoupili */
+/* V2.5 • Zápis hráčů, kteří nastoupili */
 .le-form { color: #17382b; overflow-wrap: anywhere; }
 .le-form h2 { font-size: clamp(20px,4vw,25px); margin: 18px 0 12px; }
 .le-form h3 { margin: 18px 0 6px; }
@@ -322,3 +322,94 @@ html.md-open { overflow: hidden; }
   .le-step input[type=number] { width: 38px; }
   .le-head span:last-child, .le-player[data-active=false]::after { width: 110px; }
 }
+/* V2.5 • Sestavy, pořadí a předběžné nasazení */
+.rosters {
+  --field:#163f30; --accent:#f4d988;
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));
+  align-items:start; gap:20px; margin:18px 0;
+}
+.summer .rosters { --field:#20583f; --accent:#d9f299; }
+.roster {
+  background:white; border:1px solid #d5e0d9; border-radius:15px; overflow:hidden;
+  box-shadow:0 4px 12px #163c2c08;
+}
+.roster-title {
+  color:white; background:var(--field); display:flex; gap:14px; align-items:center;
+  justify-content:space-between; padding:16px 18px; border-bottom:3px solid var(--accent);
+}
+.roster-title small { font-size:11px; color:var(--accent); text-transform:uppercase; font-weight:750; letter-spacing:.1em; }
+.roster-title h3 { margin:3px 0 0; font-size:20px; line-height:1.15; overflow-wrap:anywhere; }
+.roster-title b { text-align:center; font-size:22px; line-height:1.1; color:var(--accent); }
+.roster-title b span { display:block; font-size:11px; color:#f0f7ee; white-space:nowrap; font-weight:500; margin-top:3px; }
+.roster-empty { padding:0 16px; }
+.roster table { font-size:14px; }
+.roster table th, .roster table td { padding:10px 8px; border-color:#edf0eb; vertical-align:middle; }
+.roster table th { background:#edf3ee; color:#425d4c; font-size:12px; }
+.roster table :is(th,td):not(:nth-child(2)) { white-space:nowrap; width:1%; text-align:center; font-variant-numeric:tabular-nums; }
+.roster table :is(th,td):first-child { padding-left:14px; }
+.roster table :is(th,td):last-child { padding-right:16px; }
+.roster table td:nth-child(2) { overflow-wrap:anywhere; font-weight:650; }
+.roster tbody tr:nth-child(even) { background:#f9fbf9; }
+.roster tbody tr:last-child td { border:none; }
+.kit-no { display:inline-grid; place-items:center; min-width:30px; min-height:28px; color:var(--field);
+  border:1px solid #d9e8dd; background:#edf5ee; border-radius:7px; font-size:13px; font-weight:750; }
+.keeper-tag { display:inline-block; font-size:10px; padding:3px 6px; border-radius:5px; background:#fff1c8; color:#765915; }
+.roster table strong { font-size:16px; color:var(--field); }
+.roster-tools { display:flex; flex-wrap:wrap; gap:4px; margin:5px 0 0; }
+.roster-tools button { font-size:12px; padding:7px 8px; font-weight:500; }
+.roster-tools button[data-delete], .withdraw-row button.withdraw { background:#f9eae9; color:#902337; }
+.rank { font-weight:750; white-space:nowrap; }
+.rank-help { font-size:14px; line-height:1.5; color:#415d50; }
+.out-tag { font-size:12px; color:#922033; display:block; font-weight:650; }
+.po-out { border-left:3px solid #bc9332; background:#fff5da; padding:10px 15px; border-radius:6px; color:#644f21; font-size:14px; }
+.seed-panel h3 { margin-top:0; }
+.po-control summary { cursor:pointer; padding:12px; font-weight:700; border:1px solid #d9e6dc; background:#f3f8f3; border-radius:8px; }
+.po-control p, .seed-panel p { line-height:1.5; font-size:14px; }
+.withdraw-cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); gap:14px; }
+.withdraw-cols h4 { margin:6px 0; }
+.withdraw-row { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid #e5ede6; }
+.withdraw-row span { overflow-wrap:anywhere; }
+.withdraw-row button { flex-shrink:0; font-size:13px; padding:10px; }
+.po-choices { border:1px solid #d5e1d3; border-radius:8px; margin:12px 0; }
+@media (max-width:480px) {
+  .rosters { gap:14px; }
+  .roster-title { padding:13px; }
+  .roster-title h3 { font-size:18px; }
+  .roster table th, .roster table td { padding:9px 5px; font-size:13px; }
+  .roster table th { font-size:11px; }
+  .roster table :is(th,td):first-child { padding-left:8px; }
+  .roster table :is(th,td):last-child { padding-right:9px; }
+  .rank span { display:none; }
+}
+
+.public-site .rank-help + .scroll table { min-width:0; }
+.rank-help + .scroll :is(th,td):not(:nth-child(2)) { width:1%; white-space:nowrap; text-align:center; }
+.rank-help + .scroll td:last-child { font-weight:750; }
+.rank-help + .scroll th:nth-child(2) { white-space:normal; }
+@media (max-width:380px) {
+  .public-site .rank-help + .scroll :is(th,td) { padding:9px 5px; font-size:12px; }
+  .withdraw-row button { max-width:110px; }
+}
+
+/* V2.5 • Rozhodující nájezd */
+.le-form .le-decider {
+  margin:16px 0 0; padding:16px 18px; border-radius:12px;
+  background:#f7fbf6; border:1px solid #bdcfbd; border-left:5px solid #c5a453;
+}
+.le-decider label { margin:8px 0 6px; font-size:17px; font-weight:750; }
+.le-decider label small { font-size:13px; font-weight:500; color:#445e50; }
+.le-decider select { display:block; padding:10px; width:100%; min-width:0; font-size:16px; background:white; color:#17382b; }
+#le-sn-score { color:#245d40; font-weight:700; font-size:14px; }
+.le-form #le-sn-info { font-weight:650; font-variant-numeric:tabular-nums; margin:9px 0 3px; font-size:15px; }
+.le-form #le-sn-help { font-size:14px; color:#425d4e; margin:2px 0 0; }
+.le-decider-name { font-size:14px; color:#234f38; font-weight:600; }
+.md-decider { color:#725211; font-size:12px; display:block; margin-top:3px; }
+.md-decider-name { color:#fff; font-size:14px; padding-top:10px; }
+.md-decider-name b { color:var(--gold); }
+.roster-keeper {
+  display:flex; flex-wrap:wrap; gap:3px 12px; margin-top:5px;
+  color:#456353; font-weight:500; line-height:1.45; font-size:12px;
+}
+.roster-keeper span { white-space:nowrap; }
+.roster-keeper b { color:var(--field); font-weight:750; font-variant-numeric:tabular-nums; }
+

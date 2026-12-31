@@ -1,4 +1,4 @@
-// Florbal Skuhrov V2.2 – veřejná stránka jednoho turnaje
+// Florbal Skuhrov V2.5 – veřejná stránka jednoho turnaje
 boot(async () => {
   if (!eventInfo || !new URLSearchParams(location.search).get('id')) {
     location.replace('index.html');
@@ -6,7 +6,7 @@ boot(async () => {
   }
   const $ = id => document.getElementById(id);
   document.title = $('title').textContent = eventInfo.title;
-  $('event-admin').href = 'tournament-admin.html?v=220&id=' + encodeURIComponent(eventId);
+  $('event-admin').href = 'tournament-admin.html?v=250&id=' + encodeURIComponent(eventId);
   document.body.classList.add(eventInfo.theme);
   document.querySelector('.hero-sub').textContent = 'Florbal Skuhrov · Oficiální výsledkový servis';
   document.querySelector('.hero-kicker').textContent = eventInfo.theme === 'summer'
@@ -27,7 +27,7 @@ boot(async () => {
     F: ['Vítěz SF 1', 'Vítěz SF 2'], B: ['Poražený SF 1', 'Poražený SF 2']
   };
   const phase = m => isGroup(m) ? 'Skupina ' + esc(m.phase) : esc(stages[m.id] || m.phase);
-  const sideName = (m, side) => m[side] ? name(m[side]) :
+  const sideName = (m, side) => m[side+'Vacant'] ? 'Volný los' : m[side] ? name(m[side]) :
     esc(slots[m.id]?.[side === 'home' ? 0 : 1] || 'Bude určeno');
   const dateFormat = new Intl.DateTimeFormat('cs-CZ', {
     timeZone: 'Europe/Prague', day: 'numeric', month: 'numeric', year: 'numeric',
@@ -35,29 +35,22 @@ boot(async () => {
   });
   const kickOff = m => Number.isFinite(Date.parse(m?.time))
     ? dateFormat.format(new Date(m.time)) : 'Čas bude upřesněn';
-  const score = m => m.result ? esc(m.result.h) + ':' + esc(m.result.a) : '–';
-  // B je také ID utkání o bronz. O skupině rozhoduje společná funkce z logic.js.
-  const decidedByShootout = r => Number.isInteger(r.sh) && Number.isInteger(r.sa)
-    && r.sh >= 0 && r.sa >= 0 && r.sh !== r.sa;
+  function score(m) {
+    const s=scoreInfo(m);
+    return s ? s.h+':'+s.a : '–';
+  }
   function shootout(m) {
-    const r = m?.result;
-    if (!r || isGroup(m) || r.h !== r.a) return '';
-    return decidedByShootout(r)
-      ? 'Nájezdy ' + r.sh + ':' + r.sa : 'Nájezdy zatím bez výsledku';
+    if (scoreInfo(m)?.sn) return 'po nájezdech';
+    if (m?.result && !isGroup(m) && m.result.h===m.result.a) return 'Nájezdy zatím bez výsledku';
+    return '';
   }
-  function wonBy(m) {
-    const r = m?.result;
-    if (!r || !m.home || !m.away) return null;
-    if (r.h === r.a && (isGroup(m) || !decidedByShootout(r))) return null;
-    return winner(m);
-  }
-  const trigger = m => `type="button" aria-haspopup="dialog" aria-controls="match-detail" data-match-id="${esc(m.id)}"`;
+  const trigger = m => `type="button" ${scoreInfo(m)?.sn ? `title="${esc(scoreInfo(m).text)}"` : ''} aria-haspopup="dialog" aria-controls="match-detail" data-match-id="${esc(m.id)}"`;
   const detailLink = '<span class="md-link">Detail <span aria-hidden="true">›</span></span>';
 
   function match(m) {
-    const sn = shootout(m);
+    const sn = shootout(m) || byeText(m);
     return `<button ${trigger(m)} class="md-row${sn ? ' md-has-sn' : ''}">
-      <span class="md-meta"><b>${phase(m)}</b> · ${kickOff(m)}</span>
+      <span class="md-meta"><b>${phase(m)}</b>${bye(m)?'':' · '+kickOff(m)}</span>
       <span class="md-pair"><span>${sideName(m, 'home')}</span>
         <strong>${score(m)}</strong><span>${sideName(m, 'away')}</span></span>
       ${sn ? `<span class="md-penalties">${sn}</span>` : ''}
@@ -77,19 +70,21 @@ boot(async () => {
   function playoff() {
     const get = id => d.matches.find(m => m.id === id);
     function tile(id) {
-      const m = get(id), r = m?.result, win = wonBy(m);
+      const m = get(id), r = scoreInfo(m), win = winner(m);
       const sides = ['home', 'away'].map((side, i) =>
         `<span class="po-side ${win && win === m[side] ? 'po-win' : ''}">
           <span>${m ? sideName(m, side) : slots[id][i]}</span><strong>${r ? esc(i ? r.a : r.h) : '–'}</strong>
         </span>`).join('');
       const body = `<span class="po-label">${stages[id]}${m ? detailLink : ''}</span>${sides}
-        <span class="po-note">${shootout(m) || kickOff(m)}</span>`;
+        <span class="po-note">${r?.sn ? r.text : byeText(m) || shootout(m) || kickOff(m)}</span>`;
       return m ? `<button ${trigger(m)} class="po-tile po-${id}">${body}</button>`
         : `<article class="po-tile po-${id}">${body}</article>`;
     }
-    const champion = wonBy(get('F'));
+    const champion = d.locked && winner(get('F'));
+    const out = d.teams.filter(t=>withdrawn(d,t.id));
     return `<div class="po-wrap"><h2>Play-off</h2>
-      <p class="po-intro">${d.locked ? 'Vyřazovací část turnaje' : 'Postupující týmy budou doplněny po skončení skupin.'}</p>
+      <p class="po-intro">${d.locked ? 'Vyřazovací část turnaje' : 'Pavouk průběžně ukazuje jistá místa. Nasazení po skupinách potvrdí pořadatel.'}</p>
+      ${out.length?`<p class="po-out">Mimo play-off · ${out.map(t=>esc(t.name)).join(', ')}<br>Pořadí pro nasazení se počítá bez těchto týmů.</p>`:''}
       ${champion ? `<div class="po-champion">🏆 Vítěz turnaje: ${name(champion)}</div>` : ''}
       <div class="po-grid"><h3 class="po-h1">Čtvrtfinále</h3><h3 class="po-h2">Semifinále</h3><h3 class="po-h3">Finále</h3>
         ${['Q1','Q2','Q3','Q4','S1','S2','F'].map(tile).join('')}
@@ -104,7 +99,7 @@ boot(async () => {
     return `<span class="md-person">${number}<span>${esc(player.name || fallback)}</span></span>`;
   }
 
-  function sideDetail(m, side) {
+  function sideDetail(m, side, scorer) {
     const home = side === 'home';
     const entry = m.result[side];
     const players = (team(m[side])?.players || []).filter(p => playedIn(entry, p.id));
@@ -118,7 +113,13 @@ boot(async () => {
       .filter(([, n]) => Number.isInteger(n) && n >= 0));
     const total = [...recorded.values()].reduce((sum, n) => sum + n, 0);
     const incomplete = total !== Number(goals);
-    const goalsFor = p => recorded.get(String(p.id)) ?? (incomplete ? null : 0);
+    const goalsFor = p => {
+      const regular = recorded.get(String(p.id)) ?? (incomplete ? null : 0);
+      return regular === null ? null : regular + Number(p === scorer);
+    };
+    const playerWithNote = (p, fallback) => p && p === scorer
+      ? `<span>${playerName(p, fallback)}<small class="md-decider">Včetně rozhodujícího nájezdu</small></span>`
+      : playerName(p, fallback);
     const lineup = players.filter(p => p !== keeper).map(player => ({player, n: goalsFor(player)}));
     for (const [id, n] of recorded) {
       if (n > 0 && !players.some(p => String(p.id) === id)) lineup.push({player: null, n});
@@ -128,29 +129,33 @@ boot(async () => {
     const count = n => `<strong class="md-count${n ? '' : ' md-quiet'}"
       aria-label="Vstřelené góly: ${n ?? 'neuvedeno'}">${n ?? '–'}</strong>`;
     const list = lineup.map(({player,n}) =>
-      `<li>${playerName(player, 'Neznámý střelec')}${count(n)}</li>`).join('');
+      `<li>${playerWithNote(player, 'Neznámý střelec')}${count(n)}</li>`).join('');
     return `<section class="md-team">
       <h3>${sideName(m, side)}</h3>
       <h4>Hráči <span>Góly</span></h4>
       ${list ? `<ul>${list}</ul>` : '<p class="md-muted">Hráči neuvedeni</p>'}
       ${incomplete ? '<p class="md-muted">Zápis střelců neodpovídá skóre.</p>' : ''}
       <div class="md-keeper"><h4>Brankář ${keeper ? '<span>Góly</span>' : ''}</h4>
-        <div class="md-keeper-row">${playerName(keeper, 'Brankář neuveden')}${keeper ? count(goalsFor(keeper)) : ''}</div>
+        <div class="md-keeper-row">${playerWithNote(keeper, 'Brankář neuveden')}${keeper ? count(goalsFor(keeper)) : ''}</div>
         ${keeper ? `<p class="md-muted">Obdržené góly <b>${esc(conceded)}</b></p>` : ''}
       </div></section>`;
   }
 
   function matchDetail(m) {
-    const sn = shootout(m), win = wonBy(m);
+    const sn = shootout(m), win = winner(m);
+    const scorer = shootoutPlayer(m, d.teams);
     const duration = Number.isFinite(m.duration) && m.duration > 0 ? ' · ' + m.duration + ' min' : '';
     return `<div class="md-board">
       <p class="md-stage">${phase(m)}</p>
-      <p class="md-time">${kickOff(m)}${duration}</p>
+      <p class="md-time">${bye(m)?byeText(m):kickOff(m)+duration}</p>
       <div class="md-pair" id="detail-score"><span>${sideName(m,'home')}</span>
-        <strong>${m.result ? score(m) : 'vs'}</strong><span>${sideName(m,'away')}</span></div>
-      ${sn ? `<p class="md-sn">${sn}${win ? ' · Vítěz: ' + name(win) : ''}</p>` : ''}
+        <strong>${m.result ? score(m) : bye(m) ? '–' : 'vs'}</strong><span>${sideName(m,'away')}</span></div>
+      ${sn ? `<p class="md-sn">${sn}${win ? `<br>Po základní době ${esc(m.result.h)}:${esc(m.result.a)} · Nájezdy ${esc(m.result.sh)}:${esc(m.result.sa)}<br>Vítěz · ${name(win)}` : ''}</p>` : ''}
+      ${scorer ? `<p class="md-decider-name">Rozhodující nájezd · <b>${esc(scorer.name)}</b></p>` : ''}
     </div>
-    ${m.result ? `<div class="md-teams">${sideDetail(m, 'home')}${sideDetail(m, 'away')}</div>`
+    ${bye(m) ? `<p class="md-wait">${win ? name(win)+' · '+byeText(m).toLowerCase() : byeText(m)}
+        <span>Tento zápas se nehraje a nepočítá se do statistik.</span></p>` :
+      m.result ? `<div class="md-teams">${sideDetail(m, 'home', scorer)}${sideDetail(m, 'away', scorer)}</div>`
       : `<p class="md-wait">${m.home && m.away ? 'Výsledek zatím není zapsaný.' : 'Týmy zatím nejsou určené.'}
         <span>Po zápase se tu zobrazí skóre, hráči s počtem gólů a brankáři.</span></p>`}`;
   }
@@ -200,29 +205,46 @@ boot(async () => {
     });
     const sec = Math.ceil((start - Date.now()) / 1000);
     $('countdown').textContent = sec <= 0
-      ? d.matches.length && d.matches.every(m => m.result) ? 'Turnaj ukončen' : 'Turnajový den'
+      ? d.matches.length && d.matches.every(resolved) ? 'Turnaj ukončen' : 'Turnajový den'
       : `Do začátku: ${Math.floor(sec/86400)} d · ${Math.floor(sec/3600)%24} h · ${Math.floor(sec/60)%60} min · ${sec%60} s`;
   }
 
   const table = (heads, rows) => `<div class="scroll"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
   const playerLabel = p => `<span class="stat-name">${esc(p.name)}</span><small class="stat-team">${esc(p.team)}</small>`;
-  const medal = i => ['🥇','🥈','🥉'][i] || i+1;
   const row = (cells, cls='') => `<tr class="${cls}">${cells.map(x => `<td>${x}</td>`).join('')}</tr>`;
-  function content() {
-    if (tab === 'Tabulky') return ['A','B'].map(g => `<h2>Skupina ${g}</h2>` +
-      table(['#','Tým','Z','V','R','P','Skóre','B'], standings(d,g).map((t,i) =>
-        row([i+1,name(t.id),t.z,t.v,t.r,t.p,`${t.gf}:${t.ga}`,t.b], i<4?'qual':'')))).join('');
-    if (tab === 'Rozpis' || tab === 'Výsledky')
-      return d.matches.filter(m => tab === 'Rozpis' || m.result).map(match).join('');
-    if (tab === 'Play-off') return playoff();
-    const stats = statistics(d);
-    if (tab === 'Soupisky') return d.teams.map(t => `<article><h3>${esc(t.name)}</h3>${t.players.map(p =>
-      `<p>${esc(p.number)} ${esc(p.name)} ${p.position === 'G' ? '(B)' : ''} · Z: ${stats.find(x=>x.id===p.id)?.played||0}</p>`).join('')}</article>`).join('');
-    if (tab === 'Střelci') return table(['#','Hráč / tým','Z','Góly'], stats.filter(p=>p.played>0)
-      .sort((a,b)=>b.g-a.g).map((p,i)=>row([medal(i),playerLabel(p),p.played,p.g],i<3?'medal-'+i:'')));
-    if (tab === 'Brankáři') return table(['#','Brankář / tým','Z','OG','Průměr'], stats.filter(p=>p.position==='G'&&p.z)
-      .sort((a,b)=>a.ga/a.z-b.ga/b.z).map((p,i)=>row([medal(i),playerLabel(p),p.z,p.ga,(p.ga/p.z).toFixed(2).replace('.',',')],i<3?'medal-'+i:'')));
+  function groupTable(g) {
+    let places=0;
+    const rows=standings(d,g).map((t,i)=>{
+      const out=withdrawn(d,t.id);
+      if(!out) places++;
+      const qualifies=!out && places<=4;
+      const label=out?'<small class="out-tag">Odstoupil z play-off</small>':'';
+      return row([i+1,name(t.id)+label,t.z,t.v,t.r,t.p,`${esc(t.gf)}:${esc(t.ga)}`,t.b],qualifies?'qual':'');
+    });
+    return `<h2>Skupina ${g}</h2>`+table(['#','Tým','Z','V','R','P','Skóre','B'],rows);
   }
+  function ranking(keepers) {
+    const people=leaderboard(statistics(d),keepers);
+    const help=keepers ? 'Nižší průměr obdržených gólů je lepší. Při shodě rozhoduje více odchytaných zápasů.'
+      : 'Při stejném počtu gólů je výš hráč s méně zápasy.';
+    const heads=keepers ? ['#','Brankář / tým','Z','OG','Průměr'] : ['#','Hráč / tým','Z','Góly'];
+    return `<h2>${keepers?'Brankáři':'Střelci'}</h2><p class="rank-help">${help} Při úplné shodě je místo dělené.</p>`+
+      table(heads,people.map(p=>{
+        const values=keepers ? [p.z,p.ga,goalieAverage(p)] : [p.played,p.g];
+        const medal=['🥇','🥈','🥉'][p.rank-1]||'';
+        return row([`<span class="rank">${p.rank}. <span aria-hidden="true">${medal}</span></span>`,playerLabel(p),...values],
+          p.rank<=3?'medal-'+(p.rank-1):'');
+      }));
+  }
+  function content() {
+    if (tab==='Tabulky') return ['A','B'].map(groupTable).join('');
+    if (tab==='Rozpis' || tab==='Výsledky')
+      return d.matches.filter(m=>tab==='Rozpis'||m.result||(d.locked && resolved(m))).map(match).join('');
+    if (tab==='Play-off') return playoff();
+    if (tab==='Soupisky') return '<h2>Soupisky</h2>'+rosterCards(d);
+    if (tab==='Střelci' || tab==='Brankáři') return ranking(tab==='Brankáři');
+  }
+
   function render() {
     clock();
     $('next-match').innerHTML = nextCard();
@@ -255,7 +277,7 @@ boot(async () => {
       $('status').textContent = db ? '' : 'Místní testovací režim – data nejsou online.';
       const stamp = JSON.stringify(next);
       if (stamp !== previous) {
-        d = next;
+        d = projectBracket(next);
         render();
         previous = stamp;
       }
